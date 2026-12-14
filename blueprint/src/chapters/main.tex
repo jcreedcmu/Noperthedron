@@ -8,7 +8,7 @@
 \lean{Cayley.Checker.rootBox}
 \leanok
 \uses{def:box}
-There are 15 root boxes, all with $(u, v) \in [0, 1] \times [0, \frac12]$:
+There are 15 root boxes, all with $(u, v) \in [0,1]^2$:
 \begin{itemize}
 \item charts $1, 2, 3$ with $r \in [-1, 1]^3$;
 \item chart $0$, one box for each face $f$, with $(s_0, s_1) \in [-1,1]^2$ and
@@ -20,14 +20,14 @@ There are 15 root boxes, all with $(u, v) \in [0, 1] \times [0, \frac12]$:
 
 \begin{lemma}[Coverage]
 \label{lem:cover}
-\lean{Cayley.cover, Cayley.rootBox_inv}
+\lean{Cayley.Projective.mem_root, Cayley.Projective.root_inv, Cayley.Projective.sufficient}
 \leanok
 \uses{def:root_boxes, def:reduced, def:bad, lem:exists_face}
 Every reduced $(u, v, j, r)$ is an admissible point of one of the root boxes of chart $j$.
 \end{lemma}
 \begin{proof}
 \leanok
-The wedge and disk conditions give $0 \le u \le 1$ and $0 \le v \le \frac{57}{128}u \le \frac12$.
+The view already lies in the unit square.
 In charts 1--3, $|r_i| \le 1$. In charts 0 and 4, Lemma~\ref{lem:exists_face} writes
 $r = \rho\, c_f(s_0, s_1)$ with $0 \le \rho \le 1$ or $0 \le \rho \le 2$.
 \end{proof}
@@ -38,9 +38,9 @@ $r = \rho\, c_f(s_0, s_1)$ with $0 \le \rho \le 1$ or $0 \le \rho \le 2$.
 \label{def:kcheck}
 \lean{Cayley.Checker.Tree, Cayley.Checker.Box.split, Cayley.Checker.checkTree}
 \leanok
-\uses{def:gap_leaf, def:blend_leaf, def:dom_leaf}
+\uses{def:gap_leaf, def:dom_leaf}
 A certificate tree has internal nodes that split a box in half along one coordinate,
-and leaves that are gap leaves, blended gap leaves or domain leaves. A tree is \emph{accepted} on a box if
+and leaves that are witness leaves or domain leaves. A tree is \emph{accepted} on a box if
 every leaf passes on its sub-box.
 \end{definition}
 
@@ -63,15 +63,15 @@ other coordinates are unchanged (or all doubled, when the scale is increased).
 
 \begin{theorem}
 \label{thm:walk}
-\lean{Cayley.walk}
+\lean{Cayley.Projective.tree_sound}
 \leanok
-\uses{lem:split_cover, thm:gap_leaf_sound, thm:blend_leaf_sound, thm:dom_leaf_sound, def:bad}
+\uses{lem:split_cover, thm:gap_leaf_sound, thm:dom_leaf_sound, def:bad}
 If a tree is accepted on a box, then the box is covered.
 \end{theorem}
 \begin{proof}
 \leanok
 Induction on the tree, using Lemma~\ref{lem:split_cover} at the internal nodes and
-Theorems~\ref{thm:gap_leaf_sound}, \ref{thm:blend_leaf_sound} and~\ref{thm:dom_leaf_sound}
+Theorems~\ref{thm:gap_leaf_sound} and~\ref{thm:dom_leaf_sound}
 at the leaves.
 \end{proof}
 
@@ -114,15 +114,15 @@ the leaf checks.
 \label{thm:kernel_sound}
 \lean{Cayley.kernel_sound}
 \leanok
-\uses{thm:reduction, lem:cover, thm:walk, def:certified}
+\uses{thm:reduction, lem:cover, thm:walk, thm:two_normals, def:certified}
 If each of the 15 root boxes is certified, then $\PPP$ is not Rupert.
 \end{theorem}
 \begin{proof}
 \leanok
 If $\PPP$ were Rupert, Theorem~\ref{thm:reduction} would give a reduced
 $(u, v, j, r)$ with a Rupert pair. By Lemma~\ref{lem:cover} it is a point of a root box,
-where it would be a bad point. Applying Theorem~\ref{thm:walk} to an accepted
-tree for this box rules out such a point.
+where Theorem~\ref{thm:walk} supplies two separating normals. This contradicts
+Theorem~\ref{thm:two_normals}.
 \end{proof}
 
 \begin{theorem}

@@ -8,7 +8,7 @@ public import Cayley.Soundness.Reduction.Reduced
 /-!
 # The domain-leaf polynomials
 
-`numGen`, `chartGen` and `orbGen` are generic in the arithmetic; maps that commute with the
+`numGen`, `chartGen` and `simpleOrbitGen` are generic in the arithmetic; maps that commute with the
 operations commute with them.
 -/
 
@@ -64,26 +64,15 @@ omit hx hsub hc in
 theorem frob_map (H W : NM R) : f (frob addR mulR H W) = frob addS mulS (H.map f) (W.map f) := by
   simp only [frob, NM.map, hadd, hmul]
 
-omit hx in
-theorem hGen_map (u v U : R) :
-    (hGen addR subR mulR cR u v U).map f = hGen addS subS mulS cS (f u) (f v) (f U) := by
-  simp only [hGen, NM.map, hadd, hsub, hmul, hc]
-
-theorem orbGen_map (b : Box) (e g a : ℕ) :
-    f (orbGen addR subR mulR cR xR b e g a).1 = (orbGen addS subS mulS cS xS b e g a).1 ∧
-      f (orbGen addR subR mulR cR xR b e g a).2 = (orbGen addS subS mulS cS xS b e g a).2 := by
+theorem simpleOrbitGen_map (b : Box) (g a : ℕ) :
+    f (simpleOrbitGen addR subR mulR cR xR b g a).1 = (simpleOrbitGen addS subS mulS cS xS b g a).1 ∧
+      f (simpleOrbitGen addR subR mulR cR xR b g a).2 = (simpleOrbitGen addS subS mulS cS xS b g a).2 := by
   have ht := trGen_map addR mulR cR addS mulS cS f hadd hmul hc
   have hn := numGen_map addR subR mulR cR xR addS subS mulS cS xS f hadd hsub hmul hc hx b
   have hd := congrArg NM.d hn
   simp only [NM.map] at hd
-  have hm := m3_map (addR := addR) (mulR := mulR) (cR := cR) (addS := addS) (mulS := mulS) (cS := cS)
-    (f := f) (hadd := hadd) (hmul := hmul) (hc := hc)
-  have hf := frob_map (addR := addR) (mulR := mulR) (addS := addS) (mulS := mulS) (f := f)
-    (hadd := hadd) (hmul := hmul)
-  have hh := hGen_map (addR := addR) (subR := subR) (mulR := mulR) (cR := cR) (addS := addS)
-    (subS := subS) (mulS := mulS) (cS := cS) (f := f) (hadd := hadd) (hsub := hsub) (hmul := hmul) (hc := hc)
-  simp only [orbGen]
-  split_ifs <;> simp only [ht, hn, hd, hadd, hsub, hmul, hc, hx, and_self, hf, hh, hm, m3t_map]
+  simp only [simpleOrbitGen]
+  split_ifs <;> simp only [ht, hn, hd, hsub, hmul, hc, and_self]
 
 end map
 
@@ -101,22 +90,8 @@ theorem chartGen_deg (b : Box) (k : ℕ) :
     chartGen dAdd dAdd dMul dC dX b k =
       chartGen dAdd dAdd dMul dC dX ⟨b.chart, b.face, 0, [], []⟩ k := rfl
 
-theorem orbGen_deg (b : Box) (e g a : ℕ) :
-    orbGen dAdd dAdd dMul dC dX b e g a =
-      orbGen dAdd dAdd dMul dC dX ⟨b.chart, b.face, 0, [], []⟩ e 0 a := rfl
-
-/-- Degree bounds: `t₀, t₁` absent (chart, orbit `e = 0`) or of degree `≤ 4` (orbit `e = 1`). -/
-def dBound (e : ℕ) (i : Fin 5) : ℕ := if i.val < 2 then (if e = 0 then 0 else 4) else 2
-
 theorem chart_deg_closed : ∀ chart < 5, ∀ face < 6, ∀ k < 5, ∀ i : Fin 5,
-    chartGen dAdd dAdd dMul dC dX ⟨chart, face, 0, [], []⟩ k i ≤ dBound 0 i := by
-  decide +kernel
-
-theorem orb_deg_closed : ∀ chart < 5, ∀ face < 6, ∀ e < 2, ∀ i : Fin 5,
-    (orbGen dAdd dAdd dMul dC dX ⟨chart, face, 0, [], []⟩ e 0 0).1 i ≤ dBound e i ∧
-    (orbGen dAdd dAdd dMul dC dX ⟨chart, face, 0, [], []⟩ e 0 0).2 i ≤ dBound e i ∧
-    (orbGen dAdd dAdd dMul dC dX ⟨chart, face, 0, [], []⟩ e 0 4).1 i ≤ dBound e i ∧
-    (orbGen dAdd dAdd dMul dC dX ⟨chart, face, 0, [], []⟩ e 0 4).2 i ≤ dBound e i := by
+    chartGen dAdd dAdd dMul dC dX ⟨chart, face, 0, [], []⟩ k i ≤ 2 := by
   decide +kernel
 
 /-! ## The real instance -/
@@ -140,7 +115,8 @@ theorem numR_eq (b : Box) (t : Fin 5 → ℝ) :
       (numR b t).d = betaSc b * cayleyDenom (r 0) (r 1) (r 2) := by
   intro r
   have hF := gFace_real b.face (2 ^ b.K) (kpt b t 2) (kpt b t 3)
-  simp only [numR, numGen, r, p2_cast, kptm2, kptm3, kptm4]
+  simp only [numR, numGen, r, p2_cast,
+    kpt_num b t 2 2 rfl, kpt_num b t 3 3 rfl, kpt_num b t 4 4 rfl]
   by_cases hbl : b.chart = 0 ∨ b.chart = 4
   · have hk : kblow b.chart = true := by simp [kblow]; exact hbl
     simp only [hbl, ↓reduceIte, hF.1, hF.2.1, hF.2.2, betaSc, rOf, hk]
@@ -222,8 +198,8 @@ theorem orbR0 (b : Box) (hj : b.chart < 5) (g : ℕ) (a : ℕ) (ha : a = 0 ∨ a
     let Q := Qm b.chart r
     let K := kapJ 4 * kapJ b.chart * 2 ^ 80 * (betaSc b * cayleyDenom (r 0) (r 1) (r 2))
     let F := trace ((chartB a)ᵀ * Q * gHat g) - (if a = 4 then 1 / 8 else 0)
-    (orbGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b 0 g a).1 = K * (F - trace Q) ∧
-      (orbGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b 0 g a).2 =
+    (simpleOrbitGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b g a).1 = K * (F - trace Q) ∧
+      (simpleOrbitGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b g a).2 =
         K * (F - (trace (tauRᵀ * Q) - 1 / 8)) := by
   intro r Q K F
   obtain ⟨hN, hD⟩ := numR_eq b t
@@ -235,7 +211,7 @@ theorem orbR0 (b : Box) (hj : b.chart < 5) (g : ℕ) (a : ℕ) (ha : a = 0 ∨ a
   have hM := chartMR_eq b.chart hj
   have h0 := chartMR_eq 0 (by norm_num)
   have h4 := chartMR_eq 4 (by norm_num)
-  simp only [orbGen, ↓reduceIte, trR, imat_mtm, imat_chartMI, imat_orbC g a, hN, hD, hC, hM, h0, h4,
+  simp only [simpleOrbitGen, trR, imat_mtm, imat_chartMI, imat_orbC g a, hN, hD, hC, hM, h0, h4,
     kapJ_zero, chartB_zero_eq]
   have hk4 : ((kappaTau : ℤ) : ℝ) = kapJ 4 := rfl
   have hkj : ((chartKI b.chart : ℤ) : ℝ) = kapJ b.chart := rfl
@@ -260,15 +236,6 @@ theorem orbR0 (b : Box) (hj : b.chart < 5) (g : ℕ) (a : ℕ) (ha : a = 0 ∨ a
       simp
       ring
 
-theorem kptm0 (b : Box) (t : Fin 5 → ℝ) :
-    ((b.c.getD 0 0 : ℤ) : ℝ) + ((b.h.getD 0 0 : ℤ) : ℝ) * t 0 = 2 ^ b.K * kpt b t 0 := by
-  show _ = 2 ^ b.K * ((((b.c.getD 0 0 : ℤ) : ℝ) + ((b.h.getD 0 0 : ℤ) : ℝ) * t 0) / 2 ^ b.K)
-  field_simp
-theorem kptm1 (b : Box) (t : Fin 5 → ℝ) :
-    ((b.c.getD 1 0 : ℤ) : ℝ) + ((b.h.getD 1 0 : ℤ) : ℝ) * t 1 = 2 ^ b.K * kpt b t 1 := by
-  show _ = 2 ^ b.K * ((((b.c.getD 1 0 : ℤ) : ℝ) + ((b.h.getD 1 0 : ℤ) : ℝ) * t 1) / 2 ^ b.K)
-  field_simp
-
 theorem nmat_m3 (M : I9) (N : NM ℝ) :
     nmat (m3 (· + ·) (· * ·) (fun z => (z : ℝ)) M N) = imat M * nmat N := by
   obtain ⟨m00, m01, m02, m10, m11, m12, m20, m21, m22⟩ := M
@@ -279,100 +246,6 @@ theorem nmat_m3t {R : Type} (N : NM R) : nmat (m3t N) = (nmat N)ᵀ := by
 
 theorem frob_real (H W : NM ℝ) : frob (· + ·) (· * ·) H W = trace ((nmat H)ᵀ * nmat W) := by
   simp [frob, nmat, trace, Matrix.mul_apply, Fin.sum_univ_three]; ring
-
-theorem hGen_real (x : Fin 5 → ℝ) (U : ℝ) :
-    nmat (hGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) (U * x 0) (U * x 1) U) =
-      (U ^ 2 • NoR x)ᵀ * ZR * (U ^ 2 • NoR x) := by
-  ext i j; fin_cases i <;> fin_cases j <;>
-    simp [hGen, nmat, NoR, cayleyNumeratorMatrix, ZR, Matrix.mul_apply, Fin.sum_univ_three] <;> ring
-
-/-- The orbit polynomials for `e = 1` at a real point. -/
-theorem orbR1 (b : Box) (hj : b.chart < 5) (g : ℕ) (a : ℕ) (ha : a = 0 ∨ a = 4)
-    (t : Fin 5 → ℝ) :
-    let r := rOf (kblow b.chart) b.face (kpt b t)
-    let Q := Qm b.chart r
-    let Do := cayleyDenom (kpt b t 1) (-kpt b t 0) 0
-    let K := kapJ 4 * kapJ b.chart * 2 ^ 80 * (betaSc b * cayleyDenom (r 0) (r 1) (r 2)) *
-      ((2 : ℝ) ^ b.K) ^ 4 * Do ^ 2
-    let F := trace ((chartB a)ᵀ * (Hmat (kpt b t 0) (kpt b t 1) * Q) * gHat g) -
-      (if a = 4 then 1 / 8 else 0)
-    (orbGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b 1 g a).1 = K * (F - trace Q) ∧
-      (orbGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b 1 g a).2 =
-        K * (F - (trace (tauRᵀ * Q) - 1 / 8)) := by
-  intro r Q Do K F
-  obtain ⟨hN, hD⟩ := numR_eq b t
-  simp only [numR] at hN hD
-  change nmat _ = betaSc b • cayleyNumeratorMatrix (r 0) (r 1) (r 2) at hN
-  change _ = betaSc b * cayleyDenom (r 0) (r 1) (r 2) at hD
-  have hC : cayleyNumeratorMatrix (r 0) (r 1) (r 2) = cayleyDenom (r 0) (r 1) (r 2) • cayV r :=
-    cayleyNumeratorMatrix_eq_denom_smul _ _ _
-  have hNo : NoR (kpt b t) = Do • outerRot (kpt b t 0) (kpt b t 1) :=
-    cayleyNumeratorMatrix_eq_denom_smul _ _ _
-  have hM := chartMR_eq b.chart hj
-  have h0 := chartMR_eq 0 (by norm_num)
-  have h4 := chartMR_eq 4 (by norm_num)
-  have hk4 : ((kappaTau : ℤ) : ℝ) = kapJ 4 := rfl
-  have hB4 : chartB 4 = tauR := rfl
-  have hu := kptm0 b t
-  have hv := kptm1 b t
-  -- the pieces
-  set U : ℝ := 2 ^ b.K with hU
-  set Ro := outerRot (kpt b t 0) (kpt b t 1)
-  set Hm := Hmat (kpt b t 0) (kpt b t 1)
-  set βD := betaSc b * cayleyDenom (r 0) (r 1) (r 2)
-  have hNm : nmat (numGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b) = βD • cayV r := by
-    rw [hN, hC, smul_smul]
-  have hHc : (U ^ 2 • NoR (kpt b t))ᵀ * ZR * (U ^ 2 • NoR (kpt b t)) = (U ^ 4 * Do ^ 2) • Hm := by
-    rw [hNo]
-    simp only [Hm, Hmat, transpose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, Matrix.mul_assoc]
-    congr 1; ring
-  have hW : ∀ k : ℕ, k < 5 → chartMR k * ((2 : ℝ) ^ 80 • (gHat g)ᵀ) *
-      (chartMR b.chart * nmat (numGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b))ᵀ =
-      (kapJ k * kapJ b.chart * 2 ^ 80 * βD) • (chartB k * (gHat g)ᵀ * Qᵀ) := by
-    intro k hk
-    rw [chartMR_eq k hk, hM, hNm]
-    simp only [Q, Qm, transpose_smul, transpose_mul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, Matrix.mul_assoc]
-    congr 1; ring
-  have htr : ∀ k : ℕ, k < 5 → trace (((chartMR b.chart)ᵀ * chartMR k)ᵀ *
-      nmat (numGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b)) =
-      kapJ k * kapJ b.chart * βD * trace ((chartB k)ᵀ * Q) := by
-    intro k hk
-    rw [chartMR_eq k hk, hM, hNm]
-    simp only [Q, Qm, transpose_smul, transpose_mul, transpose_transpose, Matrix.smul_mul, Matrix.mul_smul,
-      trace_smul, smul_eq_mul, Matrix.mul_assoc]
-    ring
-  have hZ : ZRᵀ = ZR := by ext i j; fin_cases i <;> fin_cases j <;> simp [ZR]
-  have key : ∀ (Ba : Matrix (Fin 3) (Fin 3) ℝ),
-      trace (Hmᵀ * (Ba * (gHat g)ᵀ * Qᵀ)) = trace (Baᵀ * (Hm * Q) * gHat g) := by
-    intro Ba
-    rw [← trace_transpose]
-    simp only [Hm, Hmat, Q, Qm, transpose_mul, transpose_transpose, hZ, Matrix.mul_assoc]
-    rw [trace_mul_comm, Matrix.mul_assoc, trace_mul_comm]
-    simp only [Matrix.mul_assoc]
-    rw [trace_mul_comm]
-    simp only [Matrix.mul_assoc]
-  have hdo : (U * U + U * kpt b t 0 * (U * kpt b t 0) + U * kpt b t 1 * (U * kpt b t 1)) = U ^ 2 * Do := by
-    simp only [Do, cayleyDenom]; ring
-  -- the code as traces
-  simp only [orbGen, one_ne_zero, ↓reduceIte, trR, frob_real, nmat_m3, nmat_m3t, imat_mtm,
-    imat_chartMI, imat_orbC g a, p2_cast, hu, hv, hGen_real, hHc, hD, ← hU]
-  rcases ha with rfl | rfl
-  · rw [hW 0 (by norm_num), htr 0 (by norm_num), htr 4 (by norm_num)]
-    simp only [transpose_smul, Matrix.smul_mul, Matrix.mul_smul, trace_smul, smul_eq_mul, key, hdo]
-    simp only [F, K, chartB_zero_eq, kapJ_zero, show ((0 : ℕ) = 4) = False by decide, ↓reduceIte,
-      transpose_one, Matrix.one_mul]
-    push_cast [hk4]
-    have hkj : ((chartKI b.chart : ℤ) : ℝ) = kapJ b.chart := rfl
-    simp only [p2_cast, hB4, hkj, U, βD, Hm]
-    constructor <;> ring
-  · rw [hW 4 (by norm_num), htr 0 (by norm_num), htr 4 (by norm_num)]
-    simp only [transpose_smul, Matrix.smul_mul, Matrix.mul_smul, trace_smul, smul_eq_mul, key, hdo]
-    simp only [F, K, chartB_zero_eq, kapJ_zero, hB4, ite_true, transpose_one,
-      Matrix.one_mul]
-    push_cast [hk4, p2_cast]
-    have hkj : ((chartKI b.chart : ℤ) : ℝ) = kapJ b.chart := rfl
-    simp only [hkj, U, βD, Hm]
-    constructor <;> ring
 
 end Cayley
 

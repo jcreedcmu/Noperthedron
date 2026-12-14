@@ -1,11 +1,9 @@
 \chapter{Lower bounds of polynomials}
 \label{chap:polybounds}
 
-Every leaf test reduces to a statement of the form ``the polynomial $p$ is at least $m$
-on $[-1,1]^5$'', where $p$ has integer coefficients and degree at most $2$ in each
-variable (degree at most $4$ in $t_0, t_1$ for one family of orbit tests). This chapter
-gives the two lower bounds that are used, and the integer encoding that lets the kernel
-compute them quickly.
+The polynomial tests ask whether $p(t)\ge m$ throughout $[-1,1]^5$.
+Each polynomial has integer coefficients and degree at most two in each
+variable. This allows a single Bernstein transform for all the tests.
 
 \begin{definition}
 \label{def:pe}
@@ -14,7 +12,7 @@ compute them quickly.
 A \emph{polynomial expression} is a term built from integer constants, the variables
 $t_0, \dots, t_4$, addition, subtraction and multiplication. It can be evaluated in any
 commutative ring. Its \emph{norm} is computed by replacing every constant by its
-absolute value and evaluating at $t = (1, \dots, 1)$; it bounds the sum of the absolute
+absolute value, replacing subtraction by addition and evaluating at $t = (1, \dots, 1)$. It bounds the sum of the absolute
 values of the coefficients of the polynomial.
 \end{definition}
 
@@ -23,26 +21,6 @@ instantiated with integers, is the checker; instantiated with polynomial express
 produces $p$; instantiated with reals it gives the geometric quantity. Maps that commute
 with the ring operations commute with the generic definitions, which relates the three
 instances.
-
-\section{The coefficient bound}
-
-\begin{theorem}[Coefficient bound]
-\label{thm:coef_bound}
-\lean{Cayley.Pack.lower_le_ev, Cayley.Pack.pLower_le, Cayley.Pack.pStats_sound}
-\leanok
-\uses{def:pe}
-Let $p = \sum_m c_m t^m$. For $t \in [-1,1]^5$,
-\[
-  p(t) \ge c_0 - \sum_{m \text{ with an odd exponent}} |c_m| - \sum_{\substack{m \ne 0 \text{ all exponents even}\\ c_m < 0}} |c_m|,
-  \qquad
-  |p(t) - c_0| \le \sum_{m \ne 0} |c_m|.
-\]
-\end{theorem}
-\begin{proof}
-\leanok
-For $|t_i| \le 1$ every monomial lies in $[-1, 1]$, and a monomial with only even
-exponents lies in $[0, 1]$.
-\end{proof}
 
 \section{The Bernstein bound}
 
@@ -78,11 +56,6 @@ $p(t) = \sum_\kappa b_\kappa \prod_i \beta_{\kappa_i}(t_i)$, a convex combinatio
 Bernstein coefficients.
 \end{proof}
 
-Neither bound dominates the other (for $p = t^2$ the coefficient bound is $0$ and the
-Bernstein bound is $-1$), but on the gap polynomials the Bernstein bound is usually much
-sharper; using it in addition halved the number of leaves in the certificate. It costs
-more to compute, so the checker tries the coefficient bound first.
-
 \section{Kronecker packing}
 
 The kernel evaluates arithmetic on natural numbers with GMP, but each step of a
@@ -101,7 +74,7 @@ $W$, the \emph{Kronecker point} is $t_i = 2^{W s_i}$.
 
 \begin{lemma}
 \label{lem:kronecker}
-\lean{Cayley.Pack.Layout.ev_kron, Cayley.Pack.enc_eq}
+\lean{Cayley.Pack.Layout.ev_kron, Cayley.Pack.digit_lt}
 \leanok
 \uses{def:layout}
 If the exponents of $p$ fit the layout, then $p$ evaluated at the Kronecker point is
@@ -117,18 +90,15 @@ is injective on the exponents that fit.
 
 Since evaluation is a ring homomorphism, the checker computes $p$ at the Kronecker
 point with a handful of big-integer additions and multiplications. Every coefficient
-is then available as a digit: the top bit of each offset digit is its sign, a bitwise
-\emph{and} with a mask selects a set of slots, and the sum of a set of digits is a
-remainder modulo $2^W - 1$.
+is then available as a digit. The high bit of an offset digit records whether
+the coefficient is nonnegative. Masks select groups of digits.
 
 \begin{lemma}
 \label{lem:packed_bounds}
-\lean{Cayley.Pack.pLowerL_eq, Cayley.Pack.pStatsL_eq, Cayley.Pack.bern3_pv, Cayley.Pack.bernGE_spec}
+\lean{Cayley.Pack.bern3_pv, Cayley.Pack.bernGE_spec}
 \leanok
-\uses{lem:kronecker, thm:coef_bound, def:bernstein}
-If the coefficient norm of $p$ is below the bound fixed by the slot width, then the
-checker's mask computations applied to $p$ at the Kronecker point return exactly the
-coefficient bound of Theorem~\ref{thm:coef_bound}, and its packed Bernstein transform
+\uses{lem:kronecker, def:bernstein}
+If $243\|p\|+2^{278}\le 2^{287}$ and $|m|<2^{278}$, the packed transform
 returns the packed Bernstein coefficients. A Bernstein test that passes therefore
 certifies that every Bernstein coefficient is at least $m$.
 \end{lemma}
@@ -142,37 +112,31 @@ them to a common position, and recombines them.
 
 \begin{lemma}
 \label{lem:packN}
-\lean{Cayley.Pack.packN, Cayley.Pack.packN_land, Cayley.Pack.packN_add, Cayley.Pack.packN_sub, Cayley.Pack.packN_signs, Cayley.Pack.packN_mod}
+\lean{Cayley.Pack.packN, Cayley.Pack.packN_land, Cayley.Pack.packN_add, Cayley.Pack.packN_sub, Cayley.Pack.packN_signs}
 \leanok
 Let $\mathrm{pack}(d) = \sum_{j < n} d_j 2^{W j}$ with every digit $d_j < 2^W$. Bitwise
 \emph{and}, digit-wise sums and differences (when no digit over- or underflows), the
-extraction of the top bit of every digit, and the sum of all digits (via the remainder
-modulo $2^W - 1$, when that sum is below $2^W - 1$) all act digit by digit.
+extraction of the top bit of every digit all act digit by digit.
 \end{lemma}
 \begin{proof}
 \leanok
 Induction on $n$.
 \end{proof}
 
-The checker uses $W = 288$ bits per coefficient. The gap tests require coefficient
-norms below $2^{278}$, leaving room to double the paired gap and to sum up to
-$3^5 = 243$ terms in each Bernstein coefficient. The domain tests use the coefficient
-bound directly and allow norms below $2^{287}$.
+The checker uses $W=288$ and $r_i=3$ in each coordinate. The same
+$3^5=243$ slots suffice for support, chart and orbit comparisons.
 
 \begin{lemma}[Norm guard]
 \label{lem:norm_guard}
-\lean{Cayley.gapNrm_mono, Cayley.gapNrmOK_worst, Cayley.gapNrmOK_box}
+\lean{Cayley.bern_room, Cayley.Projective.polynomial_norm, Cayley.Projective.orbitPE_nrm, Cayley.chartPE_nrm}
 \leanok
-\uses{lem:packed_bounds}
-If a gap leaf's box has scale $2^K$ with $K \le 16$ and its direction has
-$|w_0|, |w_1| \le 1024$, then every polynomial the leaf decodes has coefficient norm below
-$2^{278}$.
+\uses{def:pe}
+The integer norm computation gives the expression norm. A norm below
+$2^{278}$ leaves enough room for the Bernstein transform and threshold.
 \end{lemma}
 \begin{proof}
 \leanok
-The norm bounds are computed by the same formulas as the polynomials, with each operation
-acting on norms; this only adds and multiplies, so it is monotone in the magnitudes of the
-inputs. Every box of the walk has $|c_i| + |h_i| \le 2 \cdot 2^K$ and the vertex coordinates
-are below $2^{81}$, so the norms are at most those of the worst box (scale $2^{16}$, all centres
-and radii $2^{17}$), which are below $2^{278}$ by direct computation.
+The norm operations commute with the generic polynomial formulas.
+Each transformed coefficient sums at most 243 signed coefficients. Thus
+$243\|p\|+2^{278}\le244\cdot 2^{278}<2^{287}$.
 \end{proof}

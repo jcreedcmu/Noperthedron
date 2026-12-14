@@ -68,12 +68,12 @@ at most $2(2^{-71} + 2^{-80}) \le 2^{-61}$.
 The checker rounds each coordinate to the nearest multiple of $2^{-77}$ and
 stores it as an integer over $2^{80}$. The extra error is at most $2^{-78}$,
 so the total is below $2^{-60}$. Each stored integer is divisible by eight,
-which makes the blends in Definition~\ref{def:blend_leaf} exact on this grid.
+which makes the blends in Definition~\ref{def:gap_leaf} exact on this grid.
 \end{proof}
 
 \begin{lemma}
 \label{lem:group_approx}
-\lean{Cayley.group_approx}
+\lean{Cayley.group_approx, Cayley.Projective.round60_err, Cayley.Projective.turnGroup_approx}
 \leanok
 \uses{lem:trig_table}
 Every entry of every tabulated rotation $\hat g_k$ is within $2^{-60}$ of the
@@ -84,6 +84,7 @@ corresponding entry of $g_k = R_z(2\pi k/15)$.
 Immediate from Lemma~\ref{lem:trig_table}.
 \end{proof}
 
-The pairing used in the blow-up of chart 4 is exact: $\tau$ maps true vertices to true
-vertices (Lemma~\ref{lem:tau_pair}), and the blow-up bracket $L$ is linear in $S$, so the
-same vertex error bound applies to it.
+For half-turn comparisons the checker rounds the rotation table from
+80 to 60 fractional bits. Rounding adds at most $2^{-61}$ to the
+$2^{-71}$ error from Lemma~\ref{lem:trig_table}, so the same $2^{-60}$
+bound holds.

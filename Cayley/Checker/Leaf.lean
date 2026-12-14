@@ -9,10 +9,7 @@ public import Cayley.Checker.Data
 
 A polynomial in `t₀, …, t₄` with every exponent `≤ 2` is stored as the integer obtained by
 evaluating it at `tᵢ = 2^(W·3ⁱ)`. This is a ring homomorphism, so polynomial arithmetic is a
-handful of big-integer operations, which the kernel evaluates with GMP. Coefficient statistics
-(constant term, sums of absolute values over a set of monomials) are read off with masks:
-after adding the offset `2^(W-1)` to every slot, slot `j` holds `coeff_j + 2^(W-1)`, its top
-bit is the sign, and a horizontal sum of slots is a remainder modulo `2^W - 1`.
+handful of big-integer operations.
 -/
 
 namespace Cayley.Checker
@@ -23,74 +20,16 @@ def PW : Nat := 288
 /-- `2^PW - 1`. -/
 def pM : Nat := 2 ^ PW - 1
 
-/-! ### Layouts
-
-Layout `L3`: `tᵢ = 2^(PW·3ⁱ)` (243 slots, exponents `≤ 2`). Layout `L5`: `t₀ = 2^PW`,
-`t₁ = 2^(5PW)`, `t₂, t₃, t₄ = 2^(25PW), 2^(75PW), 2^(225PW)` (675 slots, exponents `≤ 4` in
-`t₀, t₁` and `≤ 2` in the others). -/
-
 /-- The variable `tᵢ` of layout `L3`. -/
 def pX (i : Nat) : Int := ((2 ^ (PW * 3 ^ i) : Nat) : Int)
 
-/-- The variable `tᵢ` of layout `L5`. -/
-def qX (i : Nat) : Int := ((2 ^ (PW * (if i = 0 then 1 else if i = 1 then 5 else 25 * 3 ^ (i - 2))) : Nat) : Int)
-
-/-- `1 + y + y²` and `1 + y²`. -/
+/-- Geometric sum for the three coefficients along one axis. -/
 def geo3 (y : Nat) : Nat := Nat.add (Nat.add 1 y) (Nat.mul y y)
-def ev3 (y : Nat) : Nat := Nat.add 1 (Nat.mul y y)
-/-- `1 + y + y² + y³ + y⁴` and `1 + y² + y⁴`. -/
-def geo5 (y : Nat) : Nat := Nat.add (Nat.mul (Nat.mul y y) (geo3 y)) (Nat.add 1 y)
-def ev5 (y : Nat) : Nat := Nat.add 1 (Nat.mul (Nat.mul y y) (ev3 y))
 
-/-- Slot indicators (`Σ 2^(PW j)` over all slots, and over the all-even monomials). -/
+/-- One in each of the 243 slots. -/
 def onesL3 : Nat :=
   Nat.mul (Nat.mul (Nat.mul (Nat.mul (geo3 (pX 0).toNat) (geo3 (pX 1).toNat)) (geo3 (pX 2).toNat))
     (geo3 (pX 3).toNat)) (geo3 (pX 4).toNat)
-def evensL3 : Nat :=
-  Nat.mul (Nat.mul (Nat.mul (Nat.mul (ev3 (pX 0).toNat) (ev3 (pX 1).toNat)) (ev3 (pX 2).toNat))
-    (ev3 (pX 3).toNat)) (ev3 (pX 4).toNat)
-def onesL5 : Nat :=
-  Nat.mul (Nat.mul (Nat.mul (Nat.mul (geo5 (qX 0).toNat) (geo5 (qX 1).toNat)) (geo3 (qX 2).toNat))
-    (geo3 (qX 3).toNat)) (geo3 (qX 4).toNat)
-def evensL5 : Nat :=
-  Nat.mul (Nat.mul (Nat.mul (Nat.mul (ev5 (qX 0).toNat) (ev5 (qX 1).toNat)) (ev3 (qX 2).toNat))
-    (ev3 (qX 3).toNat)) (ev3 (qX 4).toNat)
-
-/-- Statistics of a packed polynomial `P`: constant term, `slack` with
-`P ≥ c0 − slack` on `[-1,1]⁵` (even monomials only count when negative), and `abs`
-with `|P − c0| ≤ abs`. -/
-structure PStats where
-  c0 : Int
-  slack : Nat
-  abs : Nat
-
-/-- Positive and negative parts of the slots of `N = P + offset`. -/
-@[inline] def pParts (ones N : Nat) : Nat × Nat :=
-  let off : Nat := Nat.mul (2 ^ (PW - 1)) ones
-  let pm : Nat := Nat.mul pM (Nat.land (Nat.shiftRight N (PW - 1)) ones)
-  let nm : Nat := Nat.sub (Nat.mul pM ones) pm
-  (Nat.sub (Nat.land N pm) (Nat.land off pm), Nat.sub (Nat.land off nm) (Nat.land N nm))
-
-def pStatsL (ones evens : Nat) (P : Int) : PStats :=
-  let N : Nat := Int.toNat (Int.add P (Nat.mul (2 ^ (PW - 1)) ones : Nat))
-  let (pos, neg) := pParts ones N
-  let ab : Nat := Nat.add pos neg
-  { c0 := Int.subNatNat (Nat.land N pM) (2 ^ (PW - 1))
-    slack := Nat.mod (Nat.add (Nat.land ab (Nat.mul pM (Nat.sub ones evens)))
-      (Nat.land neg (Nat.mul pM (Nat.sub evens 1)))) pM
-    abs := Nat.mod (Nat.land ab (Nat.sub (Nat.mul pM ones) pM)) pM }
-
-/-- Lower bound of a packed polynomial on `[-1,1]⁵`. -/
-def pLowerL (ones evens : Nat) (P : Int) : Int :=
-  let N : Nat := Int.toNat (Int.add P (Nat.mul (2 ^ (PW - 1)) ones : Nat))
-  let (pos, neg) := pParts ones N
-  Int.subNatNat (Nat.land N pM)
-    (Nat.add (2 ^ (PW - 1)) (Nat.mod (Nat.add (Nat.land pos (Nat.mul pM (Nat.sub ones evens)))
-      (Nat.land neg (Nat.sub (Nat.mul pM ones) pM))) pM))
-
-def pStats (P : Int) : PStats := pStatsL onesL3 evensL3 P
-def pLower (P : Int) : Int := pLowerL onesL3 evensL3 P
-def qLower (P : Int) : Int := pLowerL onesL5 evensL5 P
 
 /-! ### Bernstein coefficients (layout `L3`)
 
@@ -125,12 +64,8 @@ def bernGE (P m : Int) : Bool :=
   let N' : Nat := Int.toNat (Int.sub (N : Int) (Int.mul (onesL3 : Int) m))
   Nat.blt m.natAbs (2 ^ 278) && Nat.beq (Nat.land (Nat.shiftRight N' (PW - 1)) onesL3) onesL3
 
-/-- The per-box polynomials of a gap leaf, over any arithmetic: `α₀, α₁, α₂` (outer rows,
-weighted by `w`), `β = M N(r) S`, `κD`, and the paired inner vector `L` (blown-up charts). -/
+/-- Relative rotation numerator, scaled denominator and divided displacement. -/
 structure GData (R : Type) where
-  a0 : R
-  a1 : R
-  a2 : R
   b0 : R
   b1 : R
   b2 : R
@@ -158,24 +93,10 @@ def gFace {R : Type} (face : Nat) (sg s0 s1 : R) : R × R × R :=
   if face / 2 = 0 then (sg, s0, s1) else if face / 2 = 1 then (s1, sg, s0) else (s0, s1, sg)
 
 /-- The gap-leaf polynomials, generic in the arithmetic (`x i` is the variable `tᵢ`), with the
-box data (scale `U`, centres `cc`, radii `hh`), the inner vertex and the direction as inputs. -/
+box data (scale `U`, centres `cc`, radii `hh`) and the inner point as inputs. -/
 def gapCore {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 → R)
-    (chart face : Nat) (U : R) (cc hh : Nat → R) (sx sy sz w0 w1 : R) : GData R :=
+    (chart face : Nat) (U : R) (cc hh : Nat → R) (sx sy sz : R) : GData R :=
   let U2 := mul U U
-  let u := add (cc 0) (mul (hh 0) (x 0))
-  let v := add (cc 1) (mul (hh 1) (x 1))
-  let uu := mul u u
-  let vv := mul v v
-  let uv := mul u v
-  -- rows 0, 1 of N(v, -u, 0) · U²
-  let n00 := sub (add U2 vv) uu
-  let n01 := mul (c (-2)) uv
-  let n02 := mul (mul (c (-2)) U) u
-  let n11 := add (sub U2 vv) uu
-  let n12 := mul (mul (c (-2)) U) v
-  let a0 := add (mul w0 n00) (mul w1 n01)
-  let a1 := add (mul w0 n01) (mul w1 n11)
-  let a2 := add (mul w0 n02) (mul w1 n12)
   let κ := c (chartKI chart)
   if chart = 0 ∨ chart = 4 then
     let sg : R := if face % 2 = 0 then U else sub (c 0) U
@@ -202,7 +123,7 @@ def gapCore {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 
     let k2 := sub (mul cx x1) (mul cy x0)
     let (l0, l1, l2) := gChart sub mul c add chart (add (mul U2 x0) (mul k0 ρ))
       (add (mul U2 x1) (mul k1 ρ)) (add (mul U2 x2) (mul k2 ρ))
-    { a0, a1, a2, b0, b1, b2, kd := mul κ d, l0, l1, l2 }
+    { b0, b1, b2, kd := mul κ d, l0, l1, l2 }
   else
     let r0 := add (cc 2) (mul (hh 2) (x 2))
     let r1 := add (cc 3) (mul (hh 3) (x 3))
@@ -216,99 +137,30 @@ def gapCore {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 
       (nk sx r0 (sub (mul sz r1) (mul sy r2)))
       (nk sy r1 (sub (mul sx r2) (mul sz r0)))
       (nk sz r2 (sub (mul sy r0) (mul sx r1)))
-    { a0, a1, a2, b0, b1, b2, kd := mul κ (add U2 r2s), l0 := c 0, l1 := c 0, l2 := c 0 }
+    { b0, b1, b2, kd := mul κ (add U2 r2s), l0 := c 0, l1 := c 0, l2 := c 0 }
 
-/-- The gap-leaf polynomials of box `b`, inner vertex `S` and direction `(w0, w1)`. -/
+/-- The gap polynomials for one inner point. -/
 def gapGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 → R)
-    (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : GData R :=
+    (b : Box) (S : Int × Int × Int) : GData R :=
   gapCore add sub mul c x b.chart b.face (c (p2 b.K)) (fun i => c (b.c.getD i 0))
-    (fun i => c (b.h.getD i 0)) (c S.1) (c S.2.1) (c S.2.2) (c w0) (c w1)
+    (fun i => c (b.h.getD i 0)) (c S.1) (c S.2.1) (c S.2.2)
 
 /-- The gap-leaf data in packed integers. -/
-def pGapData (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : GData Int :=
-  gapGen Int.add Int.sub Int.mul (fun z => z) (fun i => pX i.val) b S w0 w1
-
-/-- The norm guard of a gap leaf: the box scale and the direction are small enough that the
-coefficient norms of every polynomial the leaf decodes stay below `2^278` (proved once, on the
-worst box, in `Cayley.gapNrmOK_worst`). -/
-def nrmOK (b : Box) (w0 w1 : Int) : Bool :=
-  Nat.ble b.K 16 && Nat.ble w0.natAbs 1024 && Nat.ble w1.natAbs 1024
-
-/-- Scale exponents of `A` and of `L` beyond `2^80`. -/
-def gapSc (b : Box) : Nat := if b.chart = 0 ∨ b.chart = 4 then 6 * b.K else 4 * b.K
-def gapScL (b : Box) : Nat := 5 * b.K
-
-/-! ### The gap leaf -/
-
-/-- The error allowance of a gap leaf (for `A`) and of the paired test (for `L`). -/
-def gErr (b : Box) (w0 w1 : Int) : Int :=
-  128 * chartKI b.chart * ((w0.natAbs : Int) + w1.natAbs) * p2 (gapSc b + 20)
-def gErrL (b : Box) (w0 w1 : Int) : Int :=
-  128 * chartKI b.chart * ((w0.natAbs : Int) + w1.natAbs) * p2 (gapScL b + 20)
-
-/-- `A = Σ αₖ βₖ`, `L = Σ αₖ Lₖ`, `Eₖ = αₖ κD`, `F_T = A − (Σ Tₖ αₖ) κD`. -/
-def gA (g : GData Int) : Int := Int.add (Int.add (Int.mul g.a0 g.b0) (Int.mul g.a1 g.b1)) (Int.mul g.a2 g.b2)
-def gL (g : GData Int) : Int := Int.add (Int.add (Int.mul g.a0 g.l0) (Int.mul g.a1 g.l1)) (Int.mul g.a2 g.l2)
-def gF (g : GData Int) (tx ty tz : Int) : Int :=
-  Int.sub (gA g) (Int.mul (Int.add (Int.add (Int.mul tx g.a0) (Int.mul ty g.a1)) (Int.mul tz g.a2)) g.kd)
-
-/-- The exact test against outer vertex `T`, and the paired test. -/
-def fullOK (b : Box) (S : Int × Int × Int) (w0 w1 tx ty tz : Int) : Bool :=
-  decide (gErr b w0 w1 ≤ pLower (gF (pGapData b S w0 w1) tx ty tz)) ||
-    bernGE (gF (pGapData b S w0 w1) tx ty tz) (gErr b w0 w1)
-def pairOK (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : Bool :=
-  decide (gErrL b w0 w1 ≤ 2 * pLower (gL (pGapData b S w0 w1))) ||
-    bernGE (Int.mul 2 (gL (pGapData b S w0 w1))) (gErrL b w0 w1)
+def pGapData (b : Box) (S : Int × Int × Int) : GData Int :=
+  gapGen Int.add Int.sub Int.mul (fun z => z) (fun i => pX i.val) b S
 
 /-- The paired vertex of inner vertex `s` (blown-up charts). -/
 def gPair (b : Box) (s : Nat) : Option Nat := if b.chart = 0 ∨ b.chart = 4 then kPair b.chart s else none
-
-/-- The test of outer vertex `t` after the packed quick test, for the inner point `S`. When `S`
-is an inner vertex in a blown-up chart, `pr` is its paired outer vertex. -/
-def vtestG (b : Box) (pr : Option Nat) (S : Int × Int × Int) (w0 w1 : Int) (t : Nat) (tx ty tz : Int) :
-    Bool :=
-  if pr = some t then
-    pairOK b S w0 w1 || (!decide (b.c.getD 4 0 - b.h.getD 4 0 ≤ 0) && fullOK b S w0 w1 tx ty tz)
-  else fullOK b S w0 w1 tx ty tz
 
 /-- Vertex `s`, read from the packed tables (cheaper in the kernel than indexing `vtxI`). -/
 def vS (s : Nat) : Int × Int × Int :=
   (slot tpx s - (2 ^ 90 : Nat), slot tpy s - (2 ^ 90 : Nat), slot tpz s - (2 ^ 90 : Nat))
 
-/-- The quick test's constant part `c₀(A) − slack(A) − err`, and the statistics of `Eₖ`. -/
-def quickQ (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : Int :=
-  let sA := pStats (gA (pGapData b S w0 w1))
-  sA.c0 - sA.slack - gErr b w0 w1
-def quickE (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : PStats × PStats × PStats :=
-  let g := pGapData b S w0 w1
-  (pStats (Int.mul g.a0 g.kd), pStats (Int.mul g.a1 g.kd), pStats (Int.mul g.a2 g.kd))
-
-/-- The packed quick-test number: slot `t` is `2^319 + quick_T` when the packing bounds hold. -/
-def quickV (C e00 e01 e02 : Int) (n0 n1 n2 : Nat) : Nat :=
+/-- All 90 support differences, with an offset in each slot. -/
+def quickV (C e00 e01 e02 : Int) : Nat :=
   let tab (e : Int) (tn tp : Nat) : Nat := Nat.mul (if 0 ≤ e then tn else tp) e.natAbs
-  Nat.add (Nat.add (Nat.add (Nat.mul onesT C.toNat) (tab e00 tnx tpx))
-    (Nat.add (tab e01 tny tpy) (tab e02 tnz tpz)))
-    (Nat.add (Nat.mul tax n0) (Nat.add (Nat.mul tay n1) (Nat.mul taz n2)))
-
-/-- The gap test for an inner point `S` (integers over `2^80`): in the direction `(w0, w1)`
-the point lies beyond every outer vertex, on the whole box. -/
-def pGapPt (b : Box) (pr : Option Nat) (S : Int × Int × Int) (w0 w1 : Int) : Bool :=
-  let (E0, E1, E2) := quickE b S w0 w1
-  let tot : Int := ((E0.c0.natAbs : Int) + E1.c0.natAbs + E2.c0.natAbs) +
-    ((E0.abs : Int) + E1.abs + E2.abs)
-  let C : Int := p2 319 + quickQ b S w0 w1 - p2 90 * tot
-  let packOK : Bool := decide (0 ≤ C) && decide (C + 2 * p2 90 * tot < p2 320)
-  (w0 != 0 || w1 != 0) && nrmOK b w0 w1 &&
-    vtxSplit (fun t =>
-      let (tx, ty, tz) := vS t
-      vtestG b pr S w0 w1 t tx ty tz) 8 0 90
-      (if packOK then
-        Nat.xor signT (Nat.land (quickV C E0.c0 E1.c0 E2.c0 E0.abs E1.abs E2.abs) signT)
-       else signT)
-
-/-- Packed kernel gap leaf: the inner point is vertex `s`. -/
-def pGapOK (b : Box) (s : Nat) (w0 w1 : Int) : Bool :=
-  if s < 90 then pGapPt b (gPair b s) (vS s) w0 w1 else false
+  Nat.add (Nat.add (Nat.mul onesT C.toNat) (tab e00 tnx tpx))
+    (Nat.add (tab e01 tny tpy) (tab e02 tnz tpz))
 
 /-- The point `((8 - k) v_a + k v_c) / 8` on the segment between two vertices, exact on the vertex grid. -/
 def blendS (a c k : Nat) : Int × Int × Int :=
@@ -317,9 +169,73 @@ def blendS (a c k : Nat) : Int × Int × Int :=
   let m (x y : Int) : Int := Int.ediv (Int.add (Int.mul (Int.ofNat (8 - k)) x) (Int.mul (Int.ofNat k) y)) 8
   (m A.1 C.1, m A.2.1 C.2.1, m A.2.2 C.2.2)
 
-/-- Blended gap leaf: the inner point is on the segment between vertices `a` and `c`. -/
-def pBlendOK (b : Box) (a c k : Nat) (w0 w1 : Int) : Bool :=
-  if a < 90 ∧ c < 90 ∧ k ≤ 8 then pGapPt b none (blendS a c k) w0 w1 else false
+/-- An integer normal and the index of an outer vertex maximizing its tabulated score. -/
+structure Normal where
+  top : Nat
+  x : Int
+  y : Int
+  z : Int
+
+def viewOK (b : Box) (x y z : Int) : Bool :=
+  let u := b.c.getD 0 0
+  let h := b.h.getD 0 0
+  let v := b.c.getD 1 0
+  let k := b.h.getD 1 0
+  let U := p2 b.K
+  let m := 128 * U * (x - z) + 57 * y * (if y < 0 then v + k else v - k)
+  decide (0 < 128 * U * U * z + m * u - (m.natAbs : Int) * h)
+
+def Normal.score (a : Normal) : Int :=
+  let t := vS a.top
+  a.x*t.1 + a.y*t.2.1 + a.z*t.2.2
+
+def Normal.err (a : Normal) : Int :=
+  ((a.x.natAbs + a.y.natAbs + a.z.natAbs : Nat) : Int) * p2 20
+
+/-- The paired vertex must beat every other vertex by twice the error allowance. -/
+def supports (a : Normal) (pair : Bool) : Bool :=
+  let q := a.score - (if pair then 2 * a.err else 0)
+  let n := (a.x.natAbs : Int) + a.y.natAbs + a.z.natAbs
+  let C := p2 319 + q - p2 90 * n
+  let mask := Nat.land (quickV C a.x a.y a.z) signT
+  let exempt := if pair then Nat.shiftLeft 1 (320*a.top + 319) else 0
+  Nat.blt a.top 90 && decide (a.err < a.score) &&
+    decide (0 ≤ C) && decide (C + 2 * p2 90 * n < p2 320) &&
+    Nat.beq (Nat.lor mask exempt) signT
+
+/-- At contact bound the divided displacement. Everywhere else bound the
+difference from the best stored outer score. -/
+def form {R : Type} (add sub mul : R → R → R) (c : Int → R)
+    (g : GData R) (a : Normal) (pair : Bool) : R :=
+  let dot (x y z : R) := add (add (mul (c a.x) x) (mul (c a.y) y)) (mul (c a.z) z)
+  if pair then dot g.l0 g.l1 g.l2 else sub (dot g.b0 g.b1 g.b2) (mul (c a.score) g.kd)
+
+/-- Scale of the relative numerator. -/
+def numSc (b : Box) : Int :=
+  if b.chart = 0 ∨ b.chart = 4 then p2 b.K * p2 b.K * (p2 b.K * p2 b.K) else p2 b.K * p2 b.K
+
+def scale (b : Box) (pair : Bool) : Int := if pair then p2 (3*b.K) else numSc b
+
+def margin (b : Box) (a : Normal) (pair : Bool) : Int :=
+  128 * a.err * chartKI b.chart * scale b pair
+
+def checkNormal (b : Box) (S : Int × Int × Int) (pair : Option Nat) (a : Normal) (pos : Bool) : Bool :=
+  let n := gapGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b S
+  let g := pGapData b S
+  (if pos then viewOK b a.x a.y a.z else viewOK b (-a.x) (-a.y) (-a.z)) &&
+    (pair.isNone || pair == some a.top) && supports a pair.isSome &&
+    Nat.blt (form Nat.add Nat.add Nat.mul Int.natAbs n a pair.isSome) (2 ^ 278) &&
+    bernGE (form Int.add Int.sub Int.mul id g a pair.isSome) (margin b a pair.isSome)
+
+def point (i j k : Nat) := if k = 0 then vS i else blendS i j k
+
+def contact (b : Box) (i k : Nat) : Option Nat :=
+  if k = 0 && b.c.getD 4 0 == b.h.getD 4 0 then gPair b i else none
+
+def gap (b : Box) (i j k : Nat) (a d : Normal) : Bool :=
+  Nat.blt i 90 && Nat.blt j 90 && Nat.ble k 8 &&
+    checkNormal b (point i j k) (contact b i k) a true &&
+    checkNormal b (point i j k) (contact b i k) d false
 
 /-! ### Domain leaves -/
 
@@ -370,9 +286,6 @@ def numGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 �
       od r1 r0 r2 1, dg r1, od r1 r2 r0 (-1),
       od r2 r0 r1 (-1), od r2 r1 r0 1, dg r2, add U2 r2s⟩
 
-/-- The scale `R²` of `N` (`U⁴` blown up, `U²` plain). -/
-def numSc (b : Box) : Int :=
-  if b.chart = 0 ∨ b.chart = 4 then p2 b.K * p2 b.K * (p2 b.K * p2 b.K) else p2 b.K * p2 b.K
 
 /-- `tr(Xᵀ N) = Σ X_ab N_ab` for an integer matrix `X`. -/
 def trGen {R : Type} (add mul : R → R → R) (c : Int → R) (X : I9) (N : NM R) : R :=
@@ -413,29 +326,9 @@ def frob {R : Type} (add mul : R → R → R) (H W : NM R) : R :=
     (mul H.n10 W.n10)) (mul H.n11 W.n11)) (mul H.n12 W.n12)) (mul H.n20 W.n20)) (mul H.n21 W.n21))
     (mul H.n22 W.n22)
 
-/-- `H = N_oᵀ diag(-1,-1,1) N_o` for the outer numerator `N_o = N(v, -u, 0)·U²`. -/
-def hGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (u v U : R) : NM R :=
-  let U2 := mul U U
-  let uu := mul u u
-  let vv := mul v v
-  let n00 := sub (add U2 vv) uu
-  let n01 := mul (c (-2)) (mul u v)
-  let n02 := mul (mul (c (-2)) U) u
-  let n11 := add (sub U2 vv) uu
-  let n12 := mul (mul (c (-2)) U) v
-  let n20 := mul (mul (c 2) U) u
-  let n21 := mul (mul (c 2) U) v
-  let n22 := sub (sub U2 vv) uu
-  let hab (x0 y0 x1 y1 x2 y2 : R) : R := sub (sub (mul x2 y2) (mul x0 y0)) (mul x1 y1)
-  let h01 := hab n00 n01 n01 n11 n20 n21
-  let h02 := hab n00 n02 n01 n12 n20 n22
-  let h12 := hab n01 n02 n11 n12 n21 n22
-  ⟨hab n00 n00 n01 n01 n20 n20, h01, h02, h01, hab n01 n01 n11 n11 n21 n21, h12, h02, h12,
-    hab n02 n02 n12 n12 n22 n22, c 0⟩
-
-/-- The two orbit-test polynomials (score of the orbit element minus the scores of `Q`). -/
-def orbGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 → R) (b : Box)
-    (e g a : Nat) : R × R :=
+/-- Scores for the symmetries that do not use a half-turn. -/
+def simpleOrbitGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 → R) (b : Box)
+    (g a : Nat) : R × R :=
   let N := numGen add sub mul c x b
   let Mj := chartMI b.chart
   let κj := chartKI b.chart
@@ -445,71 +338,72 @@ def orbGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 �
   let tr0 := trGen add mul c (mtm Mj (chartMI 0)) N
   let tr4 := trGen add mul c (mtm Mj (chartMI 4)) N
   let dsh := mul (c (κ4 * κj * p2 77)) N.d
-  if e = 0 then
-    let sx := mul (c fa) (trGen add mul c (mtm Mj C) N)
-    let sx := if a = 4 then sub sx dsh else sx
-    (sub sx (mul (c (κ4 * p2 80)) tr0), sub sx (sub (mul (c (p2 80)) tr4) dsh))
+  let sx := mul (c fa) (trGen add mul c (mtm Mj C) N)
+  let sx := if a = 4 then sub sx dsh else sx
+  (sub sx (mul (c (κ4 * p2 80)) tr0), sub sx (sub (mul (c (p2 80)) tr4) dsh))
+
+/-- Homogeneous half-turn, scaled by 128² U⁴. -/
+def turnGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (u v U : R) : NM R :=
+  let x := mul (mul (c 128) U) u
+  let y := mul (mul (c 57) u) v
+  let z := mul (mul (c 128) U) (sub U u)
+  let d := add (add (mul x x) (mul y y)) (mul z z)
+  let p (a b : R) := mul (mul (c 2) a) b
+  ⟨sub (p x x) d, p x y, p x z, p x y, sub (p y y) d, p y z,
+    p x z, p y z, sub (p z z) d, d⟩
+
+/-- The half-turn contributes four extra powers of the dyadic scale.
+Round the symmetry table to 60 fractional bits to keep the same slot width. -/
+def round60 (z : Int) : Int := (z + p2 19) / p2 20
+
+def turnC (g a : Nat) : I9 :=
+  let x := round60 (cosTab.getD g 0)
+  let y := round60 (sinTab.getD g 0)
+  mmI (chartMI a) (x, y, 0, -y, x, 0, 0, 0, p2 60)
+
+/-- The two orbit-test polynomials (score of the orbit element minus the scores of `Q`). -/
+def orbitGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 5 → R) (b : Box)
+    (e g a : Nat) : R × R :=
+  if e = 0 then simpleOrbitGen add sub mul c x b g a
   else
+    let N := numGen add sub mul c x b
+    let Mj := chartMI b.chart
+    let κj := chartKI b.chart
+    let κ4 := kappaTau
+    let C := turnC g a
+    let fa : Int := if a = 4 then 1 else κ4
+    let tr0 := trGen add mul c (mtm Mj (chartMI 0)) N
+    let tr4 := trGen add mul c (mtm Mj (chartMI 4)) N
+    let dsh := mul (c (κ4 * κj * p2 57)) N.d
     let U := c (p2 b.K)
-    let U2 := mul U U
     let u := add (c (b.c.getD 0 0)) (mul (c (b.h.getD 0 0)) (x 0))
     let v := add (c (b.c.getD 1 0)) (mul (c (b.h.getD 1 0)) (x 1))
-    let uu := mul u u
-    let vv := mul v v
-    let T := mul (c fa) (frob add mul (hGen add sub mul c u v U)
+    let H := turnGen add sub mul c u v U
+    let T := mul (c fa) (frob add mul H
       (m3 add mul c C (m3t (m3 add mul c Mj N))))
-    let dO := add (add U2 uu) vv
-    let do2 := mul dO dO
     let ash := if a = 4 then dsh else c 0
-    (sub T (mul do2 (add ash (mul (c (κ4 * p2 80)) tr0))),
-      sub T (mul do2 (add ash (sub (mul (c (p2 80)) tr4) dsh))))
+    (sub T (mul H.d (add ash (mul (c (κ4 * p2 60)) tr0))),
+      sub T (mul H.d (add ash (sub (mul (c (p2 60)) tr4) dsh))))
 
-/-- The variables of layout `L5`. -/
-def qXv (i : Fin 5) : Int := qX i.val
+def orbitError (b : Box) (e : Nat) : Int :=
+  1024 * kappaTau * chartKI b.chart * numSc b *
+    (if e = 0 then p2 20 else p2 (14 + 4*b.K))
 
-/-- The norm guard of a domain polynomial (the `Nat` instance). -/
-def chartNrmOK (b : Box) (k : Nat) : Bool :=
-  Nat.blt (chartGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b k) (2 ^ 287)
-def orbNrmOK (b : Box) (e g a : Nat) : Bool :=
-  let P := orbGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b e g a
-  Nat.blt P.1 (2 ^ 287) && Nat.blt P.2 (2 ^ 287)
+def orbit (b : Box) (e g a : Nat) : Bool :=
+  let n := orbitGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b e g a
+  let p := orbitGen Int.add Int.sub Int.mul id (fun i => pX i.val) b e g a
+  let m := orbitError b e + 1
+  Nat.blt n.1 (2^278) && Nat.blt n.2 (2^278) && bernGE p.1 m && bernGE p.2 m
 
-/-- Kernel chart test: chart `k` beats the box's chart `j` on the whole box. -/
-def pChartOK (b : Box) (k : Nat) : Bool :=
-  chartNrmOK b k &&
-    decide (0 < pLower (chartGen Int.add Int.sub Int.mul (fun z => z) (fun i => pX i.val) b k))
+def chart (b : Box) (i : Nat) : Bool :=
+  Nat.blt (chartGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b i) (2^278) &&
+  bernGE (chartGen Int.add Int.sub Int.mul id (fun i => pX i.val) b i) 1
 
-/-- The orbit-test error allowance. -/
-def orbErr (b : Box) (e : Nat) : Int :=
-  if e = 0 then 128 * kappaTau * chartKI b.chart * numSc b * p2 20
-  else 1024 * kappaTau * chartKI b.chart * (p2 b.K * p2 b.K * (p2 b.K * p2 b.K)) * numSc b * p2 20
-
-/-- Kernel orbit test: the orbit element `H^e Q ĝ_g` (score base `a`) beats `Q`. -/
-def pOrbitOK (b : Box) (e g a : Nat) : Bool :=
-  orbNrmOK b e g a &&
-    if e = 0 then
-      let P := orbGen Int.add Int.sub Int.mul (fun z => z) (fun i => pX i.val) b e g a
-      decide (orbErr b e < pLower P.1) && decide (orbErr b e < pLower P.2)
-    else
-      let P := orbGen Int.add Int.sub Int.mul (fun z => z) qXv b e g a
-      decide (orbErr b e < qLower P.1) && decide (orbErr b e < qLower P.2)
-
-/-- Packed kernel domain leaf. -/
-def pDomOK (b : Box) (code : Nat) : Bool :=
-  let U := p2 b.K
-  if code = 0 then
-    let ulo := b.c.getD 0 0 - b.h.getD 0 0
-    let vlo := b.c.getD 1 0 - b.h.getD 1 0
-    decide (0 ≤ ulo) && decide (0 ≤ vlo) && decide (U * U < ulo * ulo + vlo * vlo)
-  else if code = 1 then
-    let uhi := b.c.getD 0 0 + b.h.getD 0 0
-    let vlo := b.c.getD 1 0 - b.h.getD 1 0
-    decide (0 ≤ uhi) && decide (57 * uhi < 128 * vlo)
-  else if code < 7 then pChartOK b (code - 2)
-  else if code < 67 then
-    let i := code - 7
-    pOrbitOK b (i / 30) (i / 2 % 15) (if i % 2 = 0 then 0 else 4)
-  else false
+def domain (b : Box) (code : Nat) : Bool :=
+  Nat.ble 2 code && Nat.blt code 67 &&
+    (if code < 7 then chart b (code-2) else
+      let i := code-7
+      orbit b (i/30) (i/2%15) (if i%2 == 0 then 0 else 4))
 
 end Cayley.Checker
 

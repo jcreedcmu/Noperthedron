@@ -13,7 +13,7 @@ public import Mathlib.Tactic.Ring
 # Slot-packed natural numbers
 
 `packN W d n = Σ_{j < n} d j · 2^(W j)`. When every digit is below `2^W`, bitwise `and`, shifts,
-slot-wise sums and differences, and horizontal sums (`mod 2^W - 1`) act digit by digit.
+and addition and subtraction without carries act digit by digit.
 -/
 
 namespace Cayley.Pack
@@ -94,20 +94,6 @@ theorem packN_congr (h : ∀ j < n, d j = e j) : packN W d n = packN W e n := by
   simp only [packN_eq_sum]
   exact Finset.sum_congr rfl fun j hj => by rw [h j (Finset.mem_range.1 hj)]
 
-/-- Slot `0` of a packed number. -/
-theorem packN_land_low (hd : ∀ j < n, d j < 2 ^ W) (hn : 0 < n) :
-    packN W d n &&& (2 ^ W - 1) = d 0 := by
-  apply Nat.eq_of_testBit_eq
-  intro k
-  rw [Nat.testBit_land, testBit_packN hd, Nat.testBit_two_pow_sub_one]
-  by_cases hk : k < W
-  · have hkn : k < W * n := lt_of_lt_of_le hk (Nat.le_mul_of_pos_right W hn)
-    rw [Nat.div_eq_of_lt hk, Nat.mod_eq_of_lt hk]
-    simp [hk, hkn]
-  · simp only [hk, decide_false, Bool.and_false]
-    exact (Nat.testBit_lt_two_pow (lt_of_lt_of_le (hd 0 hn)
-      (Nat.pow_le_pow_right (by norm_num) (by omega)))).symm
-
 /-- The top bit of every slot, moved to the slot's bottom. -/
 theorem packN_signs (hW : 0 < W) (hd : ∀ j < n, d j < 2 ^ W) :
     (packN W d n >>> (W - 1)) &&& packN W (fun _ => 1) n =
@@ -143,18 +129,6 @@ theorem packN_signs (hW : 0 < W) (hd : ∀ j < n, d j < 2 ^ W) :
           _ ≤ 2 ^ (k % W + (W - 1)) := Nat.pow_le_pow_right (by norm_num) (by omega)
       simp [hk, h1, h2]
   · simp [hk]
-
-/-- Horizontal sum: `2^W ≡ 1 [MOD 2^W - 1]`. -/
-theorem packN_mod (hd : (∑ j ∈ Finset.range n, d j) < 2 ^ W - 1) :
-    packN W d n % (2 ^ W - 1) = ∑ j ∈ Finset.range n, d j := by
-  rw [← Nat.mod_eq_of_lt hd, packN_eq_sum]
-  apply Nat.ModEq.sum
-  intro j _
-  have h : 2 ^ W ≡ 1 [MOD 2 ^ W - 1] :=
-    ((Nat.modEq_iff_dvd' Nat.one_le_two_pow).2 dvd_rfl).symm
-  calc d j * 2 ^ (W * j) ≡ d j * 1 ^ j [MOD 2 ^ W - 1] := by
-        rw [pow_mul]; exact Nat.ModEq.mul_left _ (Nat.ModEq.pow _ h)
-    _ = d j := by simp
 
 end Cayley.Pack
 

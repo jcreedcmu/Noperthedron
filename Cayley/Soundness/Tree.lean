@@ -1,6 +1,6 @@
 module
 
-public import Cayley.Soundness.Leaf.DomSound
+public import Cayley.Soundness.Leaf.Semantics
 
 @[expose] public section
 
@@ -12,7 +12,7 @@ A checked tree excludes every reduced Rupert pose from its box.
 
 namespace Cayley
 
-open Cayley.Pack
+open scoped Matrix
 
 open Cayley.Checker Noperthedron
 
@@ -24,10 +24,6 @@ structure Inv (b : Box) : Prop where
   lenh : b.h.length = 5
   hpos : ∀ i : Fin 5, 0 ≤ b.h.getD i 0
   mag : ∀ i : Fin 5, |b.c.getD i 0| + |b.h.getD i 0| ≤ 2 * 2 ^ b.K
-
-/-- No point of the box is a reduced Rupert pose. -/
-def Covered (b : Box) : Prop :=
-  ∀ X ∈ b.pts, PtOK b.chart b.face X → ¬ Bad b.chart b.face X
 
 /-! ## Splitting -/
 
@@ -155,33 +151,51 @@ theorem split_big (b : Box) (hb : Inv b) (d : ℕ) (hd : 5 ≤ d) :
   rw [hh]
   simp [hc, hh']
 
-/-- Pass the box invariants down the tree and combine coverage on the way up. -/
-theorem walk (tr : Tree) (b : Box) (hb : Inv b) (h : checkTree b tr = true) : Covered b := by
-  induction tr generalizing b with
-  | dom code =>
-    intro X hX hpt hbad
-    obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
-    exact absurd hbad.1 (pDomOK_sound b hb.chart hb.face hb.hpos h ht hpt)
-  | gap s w0 w1 =>
-    intro X hX hpt hbad
-    obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
-    exact absurd hbad.2 (pGapOK_sound b hb.chart hb.face hb.lenc hb.lenh hb.mag h ht hpt)
-  | blend a c k w0 w1 =>
-    intro X hX hpt hbad
-    obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
-    exact absurd hbad.2 (pBlendOK_sound b hb.chart hb.face hb.lenc hb.lenh hb.mag h ht hpt)
-  | split d l r ihl ihr =>
-    simp only [checkTree, Bool.and_eq_true] at h
-    have left := fun inv => ihl _ inv h.1
-    have right := fun inv => ihr _ inv h.2
-    rcases Nat.lt_or_ge d 5 with hd | hd
-    · obtain ⟨hl, hr⟩ := split_inv b hb d hd
-      intro X hX
-      rcases split_cover b hb d hd hX with hx | hx
-      · simpa only [(split_fst b d).1, (split_fst b d).2] using left hl X hx
-      · simpa only [(split_snd b d).1, (split_snd b d).2] using right hr X hx
-    · rw [(split_big b hb d hd).1] at left
-      exact left hb
+/-- Every vector with `|rᵢ| ≤ R` is `ρ c` for `c` on a face of the unit cube. -/
+theorem exists_face (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R) :
+    ∃ face < 6, ∃ ρ s0 s1 : ℝ, 0 ≤ ρ ∧ ρ ≤ R ∧ |s0| ≤ 1 ∧ |s1| ≤ 1 ∧
+      ρ • faceR face s0 s1 = r := by
+  by_cases hz : r = 0
+  · refine ⟨0, by norm_num, 0, 0, 0, le_rfl, le_trans (abs_nonneg _) (hR 0), by simp, by simp, ?_⟩
+    rw [hz, zero_smul]
+  obtain ⟨a, -, ha⟩ := Finset.exists_max_image Finset.univ (fun i => |r i|) Finset.univ_nonempty
+  have hmax : ∀ i, |r i| ≤ |r a| := fun i => ha i (Finset.mem_univ _)
+  have hpos : 0 < |r a| := by
+    by_contra hle
+    push Not at hle
+    apply hz
+    funext i
+    have : |r i| = 0 := le_antisymm (le_trans (hmax i) hle) (abs_nonneg _)
+    simpa using this
+  -- Normalize once. The two free coordinates follow the maximal one cyclically.
+  let c (i : Fin 3) := r i / |r a|
+  have hc (i) : |c i| ≤ 1 := by
+    unfold c
+    rw [abs_div, abs_abs, div_le_one hpos]
+    exact hmax i
+  have hsign : c a = 1 ∨ c a = -1 := by
+    have h : |c a| = 1 := by
+      unfold c
+      rw [abs_div, abs_abs, div_self hpos.ne']
+    exact eq_or_eq_neg_of_abs_eq h
+  suffices ∃ f < 6, faceR f (c (a + 1)) (c (a + 2)) = c by
+    obtain ⟨f, hf, he⟩ := this
+    refine ⟨f, hf, |r a|, _, _, hpos.le, hR a, hc (a + 1), hc (a + 2), ?_⟩
+    rw [he]
+    funext i
+    exact mul_div_cancel₀ (r i) hpos.ne'
+  rcases hsign with hs | hs
+  · refine ⟨2 * a.val, by omega, ?_⟩
+    fin_cases a <;> funext i <;> fin_cases i <;> first | rfl | exact hs.symm
+  · refine ⟨2 * a.val + 1, by omega, ?_⟩
+    fin_cases a <;> funext i <;> fin_cases i <;> first | rfl | exact hs.symm
+
+/-! ## The root boxes -/
+
+theorem rootBox_chart (i : ℕ) :
+    (rootBox i).chart = (if i < 3 then i + 1 else if i < 9 then 0 else 4) ∧
+      (rootBox i).face = (if i < 3 then 0 else if i < 9 then i - 3 else i - 9) := by
+  simp only [rootBox]; split_ifs <;> exact ⟨rfl, rfl⟩
 
 end Cayley
 

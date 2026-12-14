@@ -13,12 +13,10 @@ exclude each sub-box using the domain constraints or by exhibiting an inner poin
 whose shadow cannot lie strictly inside the outer shadow. The details differ in several ways.
 
 \begin{itemize}
-\item \textbf{Rational coordinates.} Rotations are parametrized by Cayley
-  coordinates (Chapter~\ref{chap:cayley}) instead of angles. Every rotation matrix
-  in the case analysis is a rational function of the box coordinates, so every leaf
-  check is exact polynomial arithmetic. The only irrational numbers are the fixed
-  constants $\cos(2\pi k/15)$, $\sin(2\pi k/15)$ and the vertices
-  (Chapter~\ref{chap:data}).
+\item \textbf{Projective views.} A ray describes the outer view. Only the relative
+  rotation needs Cayley coordinates (Chapter~\ref{chap:cayley}).
+  Two fixed normals on opposite sides of the screen give a separating direction
+  that varies with the view (Chapter~\ref{chap:certificates}).
 \item \textbf{A different reduction.} The symmetry reduction
   (Chapter~\ref{chap:reduction}) puts the outer view in a wedge, picks the relative
   rotation from its orbit under the symmetries by maximizing a score, and covers the
@@ -29,7 +27,7 @@ whose shadow cannot lie strictly inside the outer shadow. The details differ in 
   gap factors exactly, and the remaining factor is checked like any other polynomial.
 \item \textbf{Polynomial bounds instead of Lipschitz bounds.} A box is excluded by
   a lower bound of a polynomial on $[-1,1]^5$ (Chapter~\ref{chap:polybounds}), computed
-  from its coefficients or from its Bernstein coefficients.
+  from its Bernstein coefficients. Chapter~\ref{chap:data} controls the errors in the fixed tables.
 \end{itemize}
 
 The case analysis uses 15 trees. Lean finds the trees by floating-point search

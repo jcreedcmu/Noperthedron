@@ -8,7 +8,7 @@ public import Cayley.Checker.EvalNat
 /-!
 # Integer data for the checker
 
-Boxes with integer coordinates, the vertices as integers, the packed-table vertex walk, and the
+Boxes with integer coordinates, the vertices as integers, packed support scores, and the
 integer chart bases and group elements used by `Cayley.Checker.Leaf`.
 
 Scales: box coordinates are integers over `U = 2^K`; vertices are integers over `2^80`.
@@ -49,12 +49,10 @@ def offT : Int := Int.ofNat (2 ^ 90)
 
 Slot `t` (bits `320 t … 320 t + 319`) of each table holds an entry for vertex `t`: with
 `B = 2^90` and `c_t` the `x`, `y` or `z` coordinate, `tp` stores `B + c_t`, `tn` stores
-`B - c_t` and `ta` stores `B - |c_t|`. The offset keeps all entries nonnegative.
+`B - c_t`. The offset keeps all entries nonnegative.
 
-`quickV` in `Cayley/Checker/Leaf.lean` does arithmetic on these naturals to run the quick gap
-test on all 90 vertices at once. It selects `tn` or `tp` according to a coefficient's sign and
-uses `ta` for absolute-value error terms. The 320-bit spacing leaves room for intermediate
-results; `pGapOK` checks bounds that prevent carries between slots.
+`quickV` selects the sign of each coordinate table to compare one normal with
+all 90 vertices at once. The guards in `supports` prevent carries between slots.
 
 The tables are computed by `eval_nat%` when this file is elaborated, so the kernel sees
 numerals. The theorems `tpx_eq` through `onesT_eq` in `Cayley/Soundness/Leaf/VertexTables.lean` relate them
@@ -63,13 +61,10 @@ to `vtxI`.
 
 def tpx : Nat := eval_nat% packT (vtxI.map fun v => (offT + v.1).toNat)
 def tnx : Nat := eval_nat% packT (vtxI.map fun v => (offT - v.1).toNat)
-def tax : Nat := eval_nat% packT (vtxI.map fun v => (offT - Int.ofNat v.1.natAbs).toNat)
 def tpy : Nat := eval_nat% packT (vtxI.map fun v => (offT + v.2.1).toNat)
 def tny : Nat := eval_nat% packT (vtxI.map fun v => (offT - v.2.1).toNat)
-def tay : Nat := eval_nat% packT (vtxI.map fun v => (offT - Int.ofNat v.2.1.natAbs).toNat)
 def tpz : Nat := eval_nat% packT (vtxI.map fun v => (offT + v.2.2).toNat)
 def tnz : Nat := eval_nat% packT (vtxI.map fun v => (offT - v.2.2).toNat)
-def taz : Nat := eval_nat% packT (vtxI.map fun v => (offT - Int.ofNat v.2.2.natAbs).toNat)
 
 /-- One in each of the 90 slots. Multiplying by a constant puts that constant in every slot. -/
 def onesT : Nat := eval_nat% packT (vtxI.map fun _ => 1)
@@ -79,18 +74,6 @@ def signT : Nat := Nat.shiftLeft onesT 319
 
 /-- Coordinate `t` of a packed table, `(tab >>> 320 t) mod 2^320`. -/
 def slot (tab t : Nat) : Int := ((Nat.land (Nat.shiftRight tab (320 * t)) (2 ^ 320 - 1) : Nat) : Int)
-
-/-- Run `f` on every vertex `lo + i` (`i < n`) whose slot bit `320 i + 319` is set in `m`,
-by binary splitting (`depth` bounds the recursion). -/
-def vtxSplit (f : Nat → Bool) : Nat → Nat → Nat → Nat → Bool
-  | 0, _, _, m => m == 0
-  | depth + 1, lo, n, m =>
-    if m == 0 then true
-    else if n ≤ 1 then f lo
-    else
-      let h := n / 2
-      vtxSplit f depth lo h (Nat.land m (2 ^ (320 * h) - 1)) &&
-        vtxSplit f depth (lo + h) (n - h) (Nat.shiftRight m (320 * h))
 
 /-- `2^k` as an integer. -/
 def p2 (k : Nat) : Int := ((2 ^ k : Nat) : Int)

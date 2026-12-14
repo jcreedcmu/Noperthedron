@@ -6,10 +6,9 @@ public import Cayley.Soundness.Tables.Trig
 @[expose] public section
 
 /-!
-# The reduction to a reduced Cayley pose
+# Symmetry reduction and choice of chart
 
-Every Rupert pair of rotations yields a Rupert pair `(s(u,v), s(u,v) · B_j · Cay(r))`
-with `Reduced u v j r`. See `Cayley/DESIGN.md`, steps A–C.
+Restrict the viewing row to a wedge, maximize the orbit score, then choose a Cayley chart.
 -/
 
 namespace Cayley
@@ -88,36 +87,13 @@ theorem step_azimuth (a b : ℝ) :
   have hx : 0 ≤ x k := nonneg_of_mul_nonneg_left ((mul_nonneg hy hc.le).trans hnext) hs
   exact ⟨k, hx, hy, le_of_mul_le_mul_right
     (hnext.trans (by linarith only [mul_le_mul_of_nonneg_left sin_θ₁_le_wedge hx])) hc⟩
-
-theorem outerRot_row2 (u v : ℝ) :
-    outerRot u v 2 0 = 2 * u / (1 + u ^ 2 + v ^ 2) ∧
-    outerRot u v 2 1 = 2 * v / (1 + u ^ 2 + v ^ 2) ∧
-    outerRot u v 2 2 = (1 - u ^ 2 - v ^ 2) / (1 + u ^ 2 + v ^ 2) := by
-  simp only [outerRot, cayleyMatrix, cayleyDenom]
-  simp
-  refine ⟨?_, ?_, ?_⟩ <;> ring_nf
-
-/-- Two rotations with the same view (third row) differ by a left factor that fixes the
-z-axis, so the outer rotation of a Rupert pair can be replaced by any rotation with the same
-view. -/
-theorem rupPair_of_row2_eq {Ro Ri S : Matrix (Fin 3) (Fin 3) ℝ}
-    (hRo : Ro ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ)
-    (hS : S ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) (hrow : ∀ j, S 2 j = Ro 2 j)
-    (h : RupPair Ro Ri) : RupPair S (S * Roᵀ * Ri) := by
-  have hL := Submonoid.mul_mem _ hS (SO3_transpose_mem hRo)
-  have hrow2 : ∀ j, (S * Roᵀ) 2 j = (1 : Matrix (Fin 3) (Fin 3) ℝ) 2 j := by
-    intro j
-    rw [← SO3_mul_transpose hRo]
-    simp [Matrix.mul_apply, Fin.sum_univ_three, hrow]
-  have h' := rupPair_left (Matrix.mem_specialOrthogonalGroup_iff.mp hL).1 (hrow2 0) (hrow2 1) h
-  rwa [Matrix.mul_assoc, SO3_transpose_mul hRo, Matrix.mul_one] at h'
-
-/-- Step A: a Rupert pair with outer rotation `s(u, v)` in the wedge. -/
-theorem step_outer {Ro Ri : Matrix (Fin 3) (Fin 3) ℝ}
+/-- The wedge restriction uses only the viewing row of the outer rotation. -/
+theorem step_wedge {Ro Ri : Matrix (Fin 3) (Fin 3) ℝ}
     (hRo : Ro ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ)
     (hRi : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) (h : RupPair Ro Ri) :
-    ∃ u v : ℝ, 0 ≤ u ∧ 0 ≤ v ∧ v ≤ 57 / 128 * u ∧ u ^ 2 + v ^ 2 ≤ 1 ∧
-      ∃ Ri' ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ, RupPair (outerRot u v) Ri' := by
+    ∃ R ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ, ∃ S ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ,
+      RupPair R S ∧ 0 ≤ R 2 0 ∧ 0 ≤ R 2 1 ∧ 0 ≤ R 2 2 ∧ R 2 1 ≤ 57/128 * R 2 0 ∧
+      R 2 0 ^ 2 + R 2 1 ^ 2 + R 2 2 ^ 2 = 1 := by
   obtain ⟨Ro1, hRo1, Ri1, hRi1, h1, hz⟩ := step_flip hRo hRi h
   obtain ⟨k, hk0, hk1, hk2⟩ := step_azimuth (Ro1 2 0) (Ro1 2 1)
   set Ro2 := Ro1 * gR k
@@ -136,64 +112,44 @@ theorem step_outer {Ro Ri : Matrix (Fin 3) (Fin 3) ℝ}
     have := congrFun (congrFun (SO3_mul_transpose hRo2) 2) 2
     simp [Matrix.mul_apply, Fin.sum_univ_three, Matrix.transpose_apply] at this
     simp only [a, b, c]; nlinarith
-  set u := a / (1 + c)
-  set v := b / (1 + c)
-  have hc1 : 0 < 1 + c := by linarith
-  have hD : 1 + u ^ 2 + v ^ 2 = 2 / (1 + c) := by
-    simp only [u, v]; field_simp; nlinarith
-  obtain ⟨r0, r1, r2⟩ := outerRot_row2 u v
-  have hS := outerRot_mem_SO3 u v
-  have h0 : outerRot u v 2 0 = a := by rw [r0, hD]; simp only [u]; field_simp
-  have h1 : outerRot u v 2 1 = b := by rw [r1, hD]; simp only [v]; field_simp
-  have h2' : outerRot u v 2 2 = c := by rw [r2, hD]; simp only [u, v]; field_simp; nlinarith
-  have hrow : ∀ j, outerRot u v 2 j = Ro2 2 j := by
-    intro j; fin_cases j <;> first | exact h0 | exact h1 | exact h2'
-  refine ⟨u, v, by positivity, by positivity, ?_, ?_, _,
-    Submonoid.mul_mem _ (Submonoid.mul_mem _ hS (SO3_transpose_mem hRo2)) hRi1,
-    rupPair_of_row2_eq hRo2 hS hrow h2⟩
-  · simp only [u, v]; rw [div_le_iff₀ hc1]; field_simp; linarith
-  · simp only [u, v]; rw [div_pow, div_pow, ← add_div, div_le_one (by positivity)]; nlinarith
+  exact ⟨Ro2,hRo2,Ri1,hRi1,h2,ha,hb,hc,hab,hunit⟩
 
 /-! ## Step B: the relative rotation's orbit -/
 
 theorem ZR_mul_self : ZR * ZR = 1 := by
   ext i j; fin_cases i <;> fin_cases j <;> simp [ZR, Matrix.mul_apply, Fin.sum_univ_three]
 
-theorem Hmat_mul_self (u v : ℝ) : Hmat u v * Hmat u v = 1 := by
-  have hS := SO3_mul_transpose (outerRot_mem_SO3 u v)
-  have hS' := SO3_transpose_mul (outerRot_mem_SO3 u v)
-  simp only [Hmat]
-  calc (outerRot u v)ᵀ * ZR * outerRot u v * ((outerRot u v)ᵀ * ZR * outerRot u v)
-      = (outerRot u v)ᵀ * ZR * (outerRot u v * (outerRot u v)ᵀ) * ZR * outerRot u v := by
-        simp only [Matrix.mul_assoc]
-    _ = 1 := by rw [hS, Matrix.mul_one, Matrix.mul_assoc (outerRot u v)ᵀ, ZR_mul_self,
-          Matrix.mul_one, hS']
+/-- The half-turn about the viewing ray, expressed in object coordinates. -/
+noncomputable def halfPower (s : Matrix (Fin 3) (Fin 3) ℝ) (e : Bool) :=
+  if e then sᵀ * ZR * s else 1
 
-/-- `H^e`. -/
-noncomputable def hp (u v : ℝ) (e : Bool) : Matrix (Fin 3) (Fin 3) ℝ :=
-  if e then Hmat u v else 1
+theorem halfPower_mul {s : Matrix (Fin 3) (Fin 3) ℝ}
+    (hs : s ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) (e e' : Bool) :
+    halfPower s e' * halfPower s e = halfPower s (xor e e') := by
+  cases e <;> cases e' <;> simp [halfPower]
+  calc sᵀ * ZR * s * (sᵀ * ZR * s)
+      = sᵀ * ZR * (s * sᵀ) * ZR * s := by simp only [Matrix.mul_assoc]
+    _ = 1 := by rw [SO3_mul_transpose hs, Matrix.mul_one, Matrix.mul_assoc sᵀ, ZR_mul_self,
+          Matrix.mul_one, SO3_transpose_mul hs]
 
-theorem hp_mul (u v : ℝ) (e e' : Bool) : hp u v e' * hp u v e = hp u v (xor e e') := by
-  cases e <;> cases e' <;> simp [hp, Hmat_mul_self]
-
-theorem step_orbit {u v : ℝ} {Ri : Matrix (Fin 3) (Fin 3) ℝ}
-    (hRi : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) (h : RupPair (outerRot u v) Ri) :
-    ∃ Ri' ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ, RupPair (outerRot u v) Ri' ∧
-      ∀ (e : Bool) (k : ℕ), Fsc (hp u v e * ((outerRot u v)ᵀ * Ri') * gR k) ≤
-        Fsc ((outerRot u v)ᵀ * Ri') := by
-  set s := outerRot u v
+/-- Choose the best orbit representative without fixing a coordinate system on the screen. -/
+theorem step_orbit_for {s Ri : Matrix (Fin 3) (Fin 3) ℝ}
+    (hs : s ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ)
+    (hRi : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) (h : RupPair s Ri) :
+    ∃ Ri' ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ, RupPair s Ri' ∧
+      ∀ (e : Bool) (k : ℕ), Fsc (halfPower s e * (sᵀ * Ri') * gR k) ≤ Fsc (sᵀ * Ri') := by
   set Q := sᵀ * Ri
   obtain ⟨⟨e0, k0⟩, -, hmax⟩ := Finset.exists_max_image Finset.univ
-    (fun ek : Bool × Fin 15 => Fsc (hp u v ek.1 * Q * gR ek.2)) Finset.univ_nonempty
+    (fun ek : Bool × Fin 15 => Fsc (halfPower s ek.1 * Q * gR ek.2)) Finset.univ_nonempty
   set Ri' := (if e0 then ZR else 1) * Ri * gR k0
-  have hS := SO3_mul_transpose (outerRot_mem_SO3 u v)
-  have hQ' : sᵀ * Ri' = hp u v e0 * Q * gR k0 := by
+  have hS := SO3_mul_transpose hs
+  have hQ' : sᵀ * Ri' = halfPower s e0 * Q * gR k0 := by
     cases e0
-    · simp [Ri', hp, Q, Matrix.mul_assoc]
-    · simp only [Ri', hp, Q, Hmat, ite_true]
+    · simp [Ri', halfPower, Q, Matrix.mul_assoc]
+    · simp only [Ri', halfPower, Q, ite_true]
       calc sᵀ * (ZR * Ri * gR k0) = sᵀ * ZR * (s * sᵀ) * Ri * gR k0 := by
             rw [hS]; simp only [Matrix.mul_one, Matrix.mul_assoc]
-        _ = _ := by simp only [Matrix.mul_assoc]; rfl
+        _ = _ := by simp only [Matrix.mul_assoc]
   refine ⟨Ri', ?_, ?_, ?_⟩
   · refine Submonoid.mul_mem _ (Submonoid.mul_mem _ ?_ hRi) (gR_mem_SO3 _)
     cases e0
@@ -208,9 +164,9 @@ theorem step_orbit {u v : ℝ} {Ri : Matrix (Fin 3) (Fin 3) ℝ}
     rw [hQ']
     have := hmax ⟨xor e0 e, ⟨(k0.val + k) % 15, Nat.mod_lt _ (by norm_num)⟩⟩ (Finset.mem_univ _)
     simp only at this
-    calc Fsc (hp u v e * (hp u v e0 * Q * gR k0) * gR k)
-        = Fsc (hp u v (xor e0 e) * Q * gR ((k0.val + k) % 15)) := by
-          rw [gR_mod, ← gR_mul, ← hp_mul]; simp only [Matrix.mul_assoc]
+    calc Fsc (halfPower s e * (halfPower s e0 * Q * gR k0) * gR k)
+        = Fsc (halfPower s (xor e0 e) * Q * gR ((k0.val + k) % 15)) := by
+          rw [gR_mod, ← gR_mul, ← halfPower_mul hs]; simp only [Matrix.mul_assoc]
       _ ≤ _ := this
 
 /-! ## Step C: the chart -/
@@ -292,24 +248,6 @@ theorem step_chart (Q : Matrix (Fin 3) (Fin 3) ℝ) (hQ : Q ∈ Matrix.specialOr
     intro i
     rw [abs_le]
     fin_cases i <;> simp [r] <;> constructor <;> nlinarith
-
-/-! ## The reduction -/
-
-theorem reduction (h : IsRupert exactVerts) :
-    ∃ u v : ℝ, ∃ j : ℕ, ∃ r : Fin 3 → ℝ, Reduced u v j r ∧
-      RupPair (outerRot u v) (outerRot u v * Qm j r) := by
-  obtain ⟨Ro, hRo, Ri, hRi, h0⟩ := exists_rupPair h
-  obtain ⟨u, v, hu, hv, hw, hd, Ri1, hRi1, h1⟩ := step_outer hRo hRi h0
-  obtain ⟨Ri2, hRi2, h2, horb⟩ := step_orbit hRi1 h1
-  have hS := outerRot_mem_SO3 u v
-  have hQ : (outerRot u v)ᵀ * Ri2 ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ :=
-    Submonoid.mul_mem _ (SO3_transpose_mem hS) hRi2
-  obtain ⟨j, hj, r, hQr, hch, hrb⟩ := step_chart _ hQ
-  have hRi2' : Ri2 = outerRot u v * Qm j r := by
-    rw [← hQr, ← Matrix.mul_assoc, SO3_mul_transpose (outerRot_mem_SO3 u v), Matrix.one_mul]
-  refine ⟨u, v, j, r, ⟨hj, hu, hv, hw, hd, ?_, ?_, hrb⟩, hRi2' ▸ h2⟩
-  · intro k hk; rw [← hQr]; exact hch k hk
-  · intro e k; rw [← hQr]; exact horb e k
 
 end Cayley
 

@@ -3,17 +3,12 @@ module
 public import Cayley.Checker.Tree
 
 /-!
-# Finding Cayley certificates
+# Searching for two supporting normals
 
-This is untrusted, native code. Only boxes and integer witnesses cross the
-boundary to the proof. We use the checker's own dyadic splits and tables.
-
-The gap polynomial is quadratic in each variable. The outer rotation
-depends only on the first two variables, the relative rotation on the
-last three. We can therefore search using 9 and 27 matrix controls
-separately. See `Cayley/DESIGN.md` for the separating inequalities.
+This floating-point search is untrusted. It proposes two normals by clipping
+a polygon in a two-dimensional slice of the cone of supporting functionals.
+All decisions, including rounding the normals, are checked with integer arithmetic.
 -/
-
 namespace Cayley.Search
 
 open Checker
@@ -77,13 +72,6 @@ def axes (b : Box) : Array Axis :=
   let u := 1 / (p2 b.K).toFloat
   (Array.range 5).map fun i => ⟨(b.c.getD i 0).toFloat*u, (b.h.getD i 0).toFloat*u⟩
 
-def outer (a : Array Axis) (i j : Nat) : M :=
-  let u := a[0]!.atIndex i
-  let v := a[1]!.atIndex j
-  let uv := -2*u.v*v.v
-  ⟨⟨1+v.sq-u.sq, uv, -2*u.v⟩, ⟨uv, 1+u.sq-v.sq, -2*v.v⟩,
-    ⟨2*u.v, 2*v.v, 1-u.sq-v.sq⟩⟩
-
 /-- A control of the relative rotation numerator and denominator. In a
 blown-up chart, use the same ρ² control in every quadratic term. -/
 def relative (b : Box) (a : Array Axis) (i j k : Nat) : M × Float :=
@@ -107,133 +95,7 @@ def relative (b : Box) (a : Array Axis) (i j k : Nat) : M × Float :=
      ⟨2*(xz-y.v*t.v), 2*(yz+x.v*t.v), 1+zz-xx-yy⟩⟩
   (charts[b.chart]!.mul n, 1+xx+yy+zz)
 
-def halfTurn (o : M) : M :=
-  let n := o.z
-  let d := 2 / dot n n
-  ⟨⟨d*n.x*n.x-1, d*n.x*n.y, d*n.x*n.z⟩,
-   ⟨d*n.y*n.x, d*n.y*n.y-1, d*n.y*n.z⟩,
-   ⟨d*n.z*n.x, d*n.z*n.y, d*n.z*n.z-1⟩⟩
-
 def target (q : M) (d : Float) := max (inner charts[0]! q) (inner charts[4]! q - d/8)
-
-/-- A domain inequality must hold at the centre and at all corners.
-Only run the exact polynomial test on candidates surviving this filter. -/
-def domain (b : Box) (a : Array Axis) (o q : M) (d : Float) : Option Tree := Id.run do
-  let base := inner charts[b.chart]! q
-  for i in [0:5] do
-    if inner charts[i]! q > base + 1e-9 && pChartOK b i then return some (.dom (2+i))
-  let score := target q d
-  let hq := (halfTurn o).mul q
-  let mut corners := #[]
-  let mut turns := #[]
-  for i in [2:60] do
-    let m := orbit[i%30]!
-    let bias : Float := if i%2 == 0 then 0 else 0.125
-    if inner m (if i < 30 then q else hq) <= score + bias*d + 1e-9 then continue
-    if corners.isEmpty then
-      for j in [0:8] do
-        let (n, e) := relative b a (2*(j%2)) (2*(j/2%2)) (2*(j/4))
-        corners := corners.push (n, e, target n e)
-    let mut ok := true
-    if i < 30 then
-      for (n, e, s) in corners do
-        if inner m n <= s + bias*e + 1e-9 then
-          ok := false
-          break
-    else
-      if turns.isEmpty then
-        for j in [0:4] do
-          turns := turns.push (halfTurn (outer a (2*(j%2)) (2*(j/2))))
-      for h in turns do
-        let hm := h.mul m
-        for (n, e, s) in corners do
-          if inner hm n <= s + bias*e + 1e-9 then
-            ok := false
-            break
-        if !ok then break
-    if ok && pDomOK b (7+i) then return some (.dom (7+i))
-  return none
-
-/-! ## Finding a fixed separating direction -/
-
-structure Net where
-  rows : Array M
-  points : Array M
-
-def controls (b : Box) (a : Array Axis) : Option Net := Id.run do
-  let mut points := Array.emptyWithCapacity 27
-  for k in [0:3] do
-    for j in [0:3] do
-      for i in [0:3] do
-        let (n, d) := relative b a i j k
-        -- Only divide by positive controls. Split very coarse boxes instead.
-        if d < 0.1 then return none
-        points := points.push (n.scale (1/d))
-  -- Try opposite corners first.
-  return some ⟨#[0, 8, 2, 6, 1, 7, 3, 5, 4].map (fun i => outer a (i%3) (i/3)), points⟩
-
-def eps : Float := 1e-10
-
-/-- At an endpoint t, find a violated inequality and its slope. With
-w = a + t b, compare min_j w·Q_j S to max_T w·T by two independent scans. -/
-def constraint (verts q : Array V) (pair : Nat) (w b : V) : Float × Float := Id.run do
-  let mut best := -1e20
-  let mut p := verts[0]!
-  for i in [:verts.size] do
-    let v := verts[i]!
-    let h := dot w v
-    if h > best && i != pair then
-      best := h
-      p := v
-  let mut start := 0
-  if pair < verts.size then
-    -- At ρ=0 the first nine controls equal the pair. It must beat
-    -- every other T. The remaining controls must beat the pair.
-    let v := verts[pair]!
-    let h := dot w v
-    if h - best <= eps then return (h - best, dot b v - dot b p)
-    best := h
-    p := v
-    start := 9
-  let mut worst := 1e20
-  let mut r := q[0]!
-  for j in [start:q.size] do
-    let h := dot w q[j]!
-    if h < worst then
-      worst := h
-      r := q[j]!
-  return (worst - best, dot b r - dot b p)
-
-/-- Each constraint is linear in t. A failed endpoint cuts off an interval,
-and once both endpoints pass, so does everything in between. -/
-def direction (verts : Array V) (net : Net) (s normal : V) (pair : Nat) : Option (Int × Int) := Id.run do
-  let flip := normal.y.abs > normal.x.abs
-  let sign : Float := if (if flip then normal.y else normal.x) < 0 then -1 else 1
-  let q := net.points.map (·.apply s)
-  let mut lo : Float := -2
-  let mut hi : Float := 2
-  for row in net.rows do
-    let a := (if flip then row.y else row.x).scale sign
-    let b := if flip then row.x else row.y
-    for left in [true, false] do
-      repeat
-        let t := if left then lo else hi
-        let (gap, slope) := constraint verts q pair (a.add (b.scale t)) b
-        if gap > eps then break
-        if (if left then slope <= 0 else slope >= 0) then return none
-        let cut := t + (2*eps - gap) / slope
-        if !cut.isFinite || cut == t then return none
-        if left then lo := cut else hi := cut
-        if lo >= hi then return none
-  -- Smallest denominator in the open interval, subject to the checker's guard.
-  for d in [1:1025] do
-    let f := d.toUInt64.toFloat
-    let n := (lo*f).floor + 1
-    if n.abs <= 1024 && n < hi*f then
-      let i := (sign*f).toInt64.toInt
-      let j := n.toInt64.toInt
-      return some (if flip then (j, i) else (i, j))
-  return none
 
 /-- Upper or lower convex chain in the projection. -/
 def chain (points : Array V) : Array V := Id.run do
@@ -247,34 +109,138 @@ def chain (points : Array V) : Array V := Id.run do
     hull := hull.push p
   return hull.pop
 
-/-- The outer shadow at the centre, represented by its supporting lines. -/
-def edges (o : M) : Array V := Id.run do
-  let p := (verts.map (o.apply ·)).qsort fun a b =>
+@[inline] def sub (a b : V) : V := ⟨a.x-b.x,a.y-b.y,a.z-b.z⟩
+@[inline] def cross (a b : V) : V :=
+  ⟨a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x⟩
+def unit (a : V) := a.scale (1 / (dot a a).sqrt)
+def view (u v : Float) : V := ⟨u, 57/128*u*v, 1-u⟩
+
+/-- One Bernstein control of the half-turn numerator and denominator. -/
+def turn (a : Array Axis) (i j : Nat) : M × Float :=
+  let u := a[0]!.atIndex i
+  let v := a[1]!.atIndex j
+  let xx := u.sq
+  let yy := u.sq * v.sq * (57*57/(128*128))
+  let zz := 1 - 2*u.v + xx
+  let xy := xx * v.v * (57/128)
+  let xz := u.v - xx
+  let yz := xz * v.v * (57/128)
+  let d := xx + yy + zz
+  (⟨⟨2*xx-d, 2*xy, 2*xz⟩, ⟨2*xy, 2*yy-d, 2*yz⟩, ⟨2*xz, 2*yz, 2*zz-d⟩⟩, d)
+
+def exclusion (b : Box) (a : Array Axis) (qs : Array (M × Float)) (q : M) (d : Float) :
+    Option Tree := Id.run do
+  let eps := 1e-10
+  let base := charts[b.chart]!
+  for i in [:5] do
+    let m := charts[i]!
+    if inner m q > inner base q + eps &&
+        qs.all (fun (n,_) => inner m n > inner base n + eps) then
+      return some (.dom (2+i))
+  let (h,den) := turn a 3 3
+  let hq := h.mul q
+  for k in [2:60] do
+    let m := Cayley.Search.orbit[k%30]!
+    let bias : Float := if k%2 == 0 then 0 else 0.125
+    let beats (r : M) (s : Float) := qs.all fun (n,e) =>
+      inner r n > s*(target n e + bias*e) + eps
+    if k < 30 then
+      if inner m q > target q d + bias*d + eps && beats m 1 then
+        return some (.dom (7+k))
+    else if inner m hq > den*(target q d + bias*d) + eps then
+      let mut ok := true
+      for j in [:9] do
+        let (v,s) := turn a (j%3) (j/3)
+        if !beats (v.mul m) s then
+          ok := false
+          break
+      if ok then return some (.dom (7+k))
+  return none
+
+/-- Find the most violated inequality. Near a contact, require the matched
+vertex to win on the outer hull and the moving point to beat that vertex. -/
+def worst (q : Array V) (pair : Nat) (w : V) : V := Id.run do
+  let mut a := q[0]!
+  let mut b := verts[if pair == 0 then 1 else 0]!
+  let mut lo := dot a w
+  let mut hi := dot b w
+  for p in q do
+    let v := dot p w
+    if v < lo then
+      lo := v
+      a := p
+  for p in verts, i in [:verts.size] do
+    let v := dot p w
+    if v > hi && i != pair then
+      hi := v
+      b := p
+  if pair >= 90 then return sub a b
+  let p := verts[pair]!
+  return if dot p w - hi < lo - dot p w then sub p b else sub a p
+
+def rounded (w : V) : Normal := Id.run do
+  let mut top := 0
+  for i in [1:90] do
+    if dot verts[i]! w > dot verts[top]! w then top := i
+  let z (x : Float) := (x.scaleB 42).round.toInt64.toInt
+  return ⟨top, z w.x, z w.y, z w.z⟩
+
+/-- Intersect the cone with the plane w·q₀ = 1. At each step cut away
+the side of one failed constraint containing the current centroid. -/
+def normal (views q : Array V) (pair : Nat) (sign : Float) : Option Normal := Id.run do
+  let eps := 1e-9
+  let x := q[0]!
+  let b := unit (cross x (if x.x.abs < 0.5 then ⟨1,0,0⟩ else ⟨0,1,0⟩))
+  let c := unit (cross x b)
+  let a := x.scale (1 / dot x x)
+  let corner (s t : Float) := (a.add (b.scale s)).add (c.scale t)
+  let mut poly := #[corner (-4) (-4), corner 4 (-4), corner 4 4, corner (-4) 4]
+  for _ in [:100] do
+    if poly.isEmpty then break
+    let w := (poly.foldl V.add ⟨0,0,0⟩).scale (1 / poly.size.toUInt64.toFloat)
+    let mut d := worst q pair w
+    for v in views do
+      if sign * dot v w < dot d w then d := v.scale sign
+    if dot d w >= eps - 1e-14 then return some (rounded w)
+    let mut cut := #[]
+    let mut p := poly.back!
+    let mut u := dot p d - eps
+    for r in poly do
+      let v := dot r d - eps
+      if (u >= 0) != (v >= 0) then cut := cut.push (p.add ((sub r p).scale (u/(u-v))))
+      if v >= 0 then cut := cut.push r
+      p := r
+      u := v
+    poly := cut
+  return none
+
+def candidate (b : Box) (views : Array V) (ms : Array M) (i j k : Nat) : Option Tree := do
+  let s := ((verts[i]!.scale (8-k.toUInt64.toFloat)).add (verts[j]!.scale k.toUInt64.toFloat)).scale 0.125
+  let pair := (contact b i k).getD 90
+  -- At contact the first radial control has zero displacement.
+  let q := (if pair < 90 then ms.extract 9 ms.size else ms).map (·.apply s)
+  let pos ← normal views q pair 1
+  let neg ← normal views q pair (-1)
+  return .witness i j k pos neg
+
+/-- Supporting lines of the outer projection, normalized to have support one. -/
+def edges (n : V) : Array V := Id.run do
+  let x := unit (cross n ⟨0,1,0⟩)
+  let y := unit (cross n x)
+  let p := (verts.map fun v => V.mk (dot x v) (dot y v) 0).qsort fun a b =>
     a.x < b.x || (a.x == b.x && a.y < b.y)
   let h := chain p ++ chain p.reverse
   let mut out := #[]
   for i in [:h.size] do
     let a := h[i]!
-    let b := h[(i+1)%h.size]!
-    let x := b.y-a.y
-    let y := a.x-b.x
-    let l := (x*x+y*y).sqrt
-    out := out.push (V.mk (x/l) (y/l) ((x*a.x+y*a.y)/l))
+    let v := sub h[(i+1)%h.size]! a
+    out := out.push ((sub (x.scale v.y) (y.scale v.x)).scale (1/(a.x*v.y-a.y*v.x)))
   return out
 
-def score (lines : Array V) (p : V) : Float × V := Id.run do
-  let mut gap := -1e20
-  let mut normal := default
-  for w in lines do
-    let g := w.x*p.x+w.y*p.y-w.z
-    if g > gap then
-      gap := g
-      normal := w
-  return (gap, normal)
+def score (lines : Array V) (p : V) : Float :=
+  lines.foldl (fun s w => max s (dot w p)) 0 - 1
 
-/-- Signed maximum edge violation at one pose, the corresponding inner vertex
-and the number of outer hull edges. Normalize the outer numerator to report
-distances in the original coordinates. This is a floating-point diagnostic. -/
+/-- Maximum support violation relative to the support of the outer shadow. -/
 public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat × Nat) := do
   if root >= 15 || x.size != 5 then throw "expected root 0–14 and five coordinates"
   let b := rootBox root
@@ -284,73 +250,58 @@ public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat ×
     if !x[i]!.isFinite || x[i]! < a.c - a.h || x[i]! > a.c + a.h then
       throw s!"coordinate {i} outside [{a.c - a.h}, {a.c + a.h}]"
   let a := x.map fun v => Axis.mk v 0
-  let u := x[0]!
-  let v := x[1]!
-  let o := (outer a 3 3).scale (1 / (1 + u*u + v*v))
+  let lines := edges (unit (view x[0]! x[1]!))
   let (q, d) := relative b a 3 3 3
-  let lines := edges o
-  let rot := o.mul (q.scale (1/d))
+  let rot := q.scale (1/d)
   let mut best := (-1e20, 0)
   for i in [:verts.size] do
-    let (g, _) := score lines (rot.apply verts[i]!)
+    let g := score lines (rot.apply verts[i]!)
     if g > best.1 then best := (g, i)
   return (best.1, best.2, lines.size)
 
-/-- Try vertices outside the shadow at the centre, then short blends
-starting from the six most promising vertices. Antipodes are equivalent. -/
-def witness (b : Box) (a : Array Axis) (o q : M) (d : Float) : Option Tree := do
-  let net ← controls b a
-  let lines := edges o
-  let rot := o.mul (q.scale (1/d))
-  let proj := verts.map (rot.apply ·)
-  let mut pool := #[]
-  for i in [:proj.size] do
-    let v := proj[i]!
-    if v.x < 0 then continue
-    let (g, w) := score lines v
-    if g > 0 then pool := pool.push (g, i, w)
-  pool := pool.qsort fun x y => x.1 > y.1
-  let contact := a[4]!.c == a[4]!.h
-  for (_, i, w) in pool do
-    let pair := if contact then (pairOf b.chart i).getD verts.size else verts.size
-    if let some (x, y) := direction verts net verts[i]! w pair then return .gap i x y
-  -- At the identity a blend cannot strictly beat both endpoints.
-  guard (!(contact && b.chart == 0))
-  for l in [:min 6 pool.size] do
-    let i := pool[l]!.2.1
-    for j in [:proj.size] do
-      if i == j then continue
-      let dx := proj[i]!.x - proj[j]!.x
-      let dy := proj[i]!.y - proj[j]!.y
-      if dx*dx + dy*dy > 0.4 then continue
-      for k in [1:5] do
-        let t := k.toUInt64.toFloat / 8
-        let (g, w) := score lines ⟨proj[i]!.x-dx*t, proj[i]!.y-dy*t, 0⟩
-        if g <= 0 then break
-        let s := (verts[i]!.scale (1-t)).add (verts[j]!.scale t)
-        if let some (x, y) := direction verts net s w verts.size then return .blend i j k x y
-  none
-
 def leaf (b : Box) : Option Tree := Id.run do
-  if pDomOK b 0 then return some (.dom 0)
-  if pDomOK b 1 then return some (.dom 1)
   let a := axes b
-  let o := outer a 3 3
-  let (q, d) := relative b a 3 3 3
-  if let some t := domain b a o q d then return some t
-  return witness b a o q d
+  let (q,d) := relative b a 3 3 3
+  let qs := (Array.range 27).map fun i => relative b a (i/3%3) (i%3) (i/9)
+  if let some t := exclusion b a qs q d then return some t
+  if qs.any (fun (_,e) => e <= 0) then return none
+  let ms := qs.map fun (m,e) => m.scale (1/e)
+  let views := (Array.range 4).map fun i =>
+    view (a[0]!.atIndex (2*(i/2))).v (a[1]!.atIndex (2*(i%2))).v
+  let n := unit (view a[0]!.c a[1]!.c)
+  let lines := edges n
+  let rot := q.scale (1/d)
+  let points := verts.map fun p =>
+    let v := rot.apply p
+    sub v (n.scale (dot v n))
+  let mut pool := #[]
+  for i in [:90] do
+    if i%6 >= 3 then continue
+    let v := score lines points[i]!
+    if v > 0 then pool := pool.push (v,i)
+  pool := pool.qsort fun (x,i) (y,j) => x > y || (x == y && i < j)
+  for (_,i) in pool do
+    if let some t := candidate b views ms i 0 0 then return some t
+  if b.chart == 0 && b.c.getD 4 0 == b.h.getD 4 0 then return none
+  -- Try nearby points on segments when no vertex works for the entire box.
+  for (_,i) in pool[:6] do
+    for j in [:90] do
+      let v := sub points[j]! points[i]!
+      if i == j || dot v v > 0.16 then continue
+      for k in [1:5] do
+        if score lines (points[i]!.add (v.scale (k.toUInt64.toFloat/8))) <= 0 then break
+        if let some t := candidate b views ms i j k then return some t
+  return none
 
-/-- Prefer wide coordinates, with additional weight on ρ. The divided gap
-depends on the face coordinates even for small ρ. -/
-def order (b : Box) : Array Nat :=
-  let a := axes b
-  let width (i : Nat) :=
-    let h := a[i]!.h
-    let w := if i < 2 then h else if b.chart == 0 || b.chart == 4 then
-        if i == 4 then h else h * max 0.25 (a[4]!.c + a[4]!.h)
-      else h / (1 + a[i]!.c*a[i]!.c).sqrt
-    if i == 4 then 1.5*w else w
-  (Array.range 5).qsort fun i j => width i > width j || (width i == width j && i < j)
+def width (b : Box) (a : Array Axis) (i : Nat) : Float :=
+  let u := a[0]!.c
+  let d := u*u + (1-u)*(1-u)
+  let w := a[i]!.h
+  if i == 0 then w*0.5/d
+  else if i == 1 then w*0.23*(u+a[0]!.h)/d.sqrt
+  else if i == 4 then w*1.5
+  else if b.chart == 0 || b.chart == 4 then w * max 0.25 (a[4]!.c + a[4]!.h)
+  else w
 
 structure Split where
   axis : Nat
@@ -359,9 +310,11 @@ structure Split where
 
 /-- One step of look-ahead. Keep the witnesses so children never redo work. -/
 def choose (b : Box) : Split := Id.run do
-  let ds := order b
+  let weight := width b (axes b)
+  let ds := (Array.range 5).qsort fun i j => weight i > weight j || (weight i == weight j && i < j)
   let mut best : Split := ⟨ds[0]!, none, none⟩
   for d in ds do
+    if weight d < weight ds[0]! / 16 then break
     let (x, y) := b.split d
     let l := leaf x
     let r := leaf y
@@ -384,9 +337,9 @@ def solve (b : Box) (depth budget : Nat) (known : Option Tree) : Except String (
     return (.split s.axis l r, k)
 
 /-- Four preliminary bisections give 16 independent jobs per root.
-The kernel proof and text exporter both use this order, lower half first. -/
+The kernel proof uses this order, lower half first. -/
 public def pieceAxes (r : Nat) : List Nat :=
-  if r < 3 then [2, 3, 4, 0] else if r < 9 then [2, 3, 0, 2] else [2, 3, 2, 3]
+  if r < 3 then [4,2,3,0] else [2,3,4,0]
 
 public def pieceBox (r i : Nat) : Box := Id.run do
   let mut b := rootBox r
@@ -397,6 +350,6 @@ public def pieceBox (r i : Nat) : Box := Id.run do
 
 /-- Search one sixteenth of one root box. -/
 public def search (b : Box) : Except String Tree :=
-  (solve b 50 8192 (leaf b)).map Prod.fst
+  (solve b 55 16384 (leaf b)).map Prod.fst
 
 end Cayley.Search

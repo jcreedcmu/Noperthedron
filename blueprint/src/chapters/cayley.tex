@@ -61,7 +61,7 @@ $r \times (r \times S) = r (r \cdot S) - |r|^2 S$.
 \end{proof}
 
 The Rodrigues form is the source of the blow-up identity
-(Lemma~\ref{lem:blowup_identity}): the difference $\mathrm{Cay}(r) S - S$ is divisible
+(Lemma~\ref{lem:paired}): the difference $\mathrm{Cay}(r) S - S$ is divisible
 by $r$.
 
 \begin{lemma}
@@ -99,34 +99,31 @@ $|r|^2 = (3 - \tr A)/d \le 3$ and $D(r) = 4/d$, and substituting the six identit
 the entries of $N(r)/D(r)$ gives $A$.
 \end{proof}
 
-\section{Outer views}
+\section{Projective views}
 
 \begin{definition}
-\label{def:outer_rot}
-\lean{Cayley.outerRot}
+\label{def:view}
+\lean{Cayley.Projective.view}
 \leanok
-\uses{def:cayley}
-For $(u, v) \in \R^2$ let $s(u, v) = \mathrm{Cay}(v, -u, 0)$.
+For $(u,v)\in [0,1]^2$ put
+\[
+ n(u,v)=(u,\tfrac{57}{128}uv,1-u).
+\]
+The screen in object coordinates is the plane perpendicular to $n(u,v)$.
 \end{definition}
 
 \begin{lemma}
 \label{lem:outer_view}
-\lean{Cayley.outerRot_row2}
+\lean{Cayley.Projective.view_square}
 \leanok
-\uses{def:outer_rot}
-The third row of $s(u, v)$, the \emph{view} $s(u,v)^T e_z$, is the inverse
-stereographic image
-\[
-  \frac{(2u,\ 2v,\ 1 - u^2 - v^2)}{1 + u^2 + v^2}.
-\]
+\uses{def:view}
+Every unit vector $(x,y,z)$ with $x,z\ge 0$ and $0\le y\le 57x/128$
+is a positive multiple of $n(u,v)$ for some $(u,v)\in [0,1]^2$.
 \end{lemma}
 \begin{proof}
 \leanok
-Direct computation.
+If $x+z=0$ then all three coordinates vanish. Thus $x+z>0$.
+Intersect the ray with the plane $x+z=1$ by setting $u=x/(x+z)$.
+For $x>0$ take $v=128y/(57x)$. At the pole $x=0$ any $v$ works.
+Then $(x,y,z)=(x+z)n(u,v)$.
 \end{proof}
-
-Thus $(u,v)$ records the direction from which the outer polyhedron is viewed:
-$(0,0)$ gives the positive $z$-axis, and $u^2+v^2=1$ gives horizontal views.
-The rotation $s(u,v)$ chooses a particular orientation of the shadow in the screen;
-any other rotation with the same view differs only by a rotation of the screen
-(Lemma~\ref{lem:outer_unique}).

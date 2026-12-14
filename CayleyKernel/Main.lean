@@ -8,7 +8,7 @@ public import Noperthedron.Vertices.InteriorNonempty
 @[expose] public section
 
 /-!
-# The Noperthedron is not Rupert (kernel-checked, Cayley coordinates)
+# The Noperthedron is not Rupert (kernel-checked, projective view and Cayley coordinates)
 
 The elaborator finds the trees in memory. The kernel checks each small subtree by
 reflexivity, and `Cayley.kernel_sound` turns the per-root facts into the theorem.

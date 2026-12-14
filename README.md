@@ -9,16 +9,10 @@ by Jakob Steininger & Sergey Yurkevich (`[SY25]`) does not
 <img src="./home_page/assets/noperthedron.png" width="200" alt="noperthedron">
 </p>
 
-The proof is written in Lean 4 and depends only on the three standard axioms `[propext, Classical.choice, Quot.sound]`.
-
-Unlike the proof from [SY25], this one uses Cayley coordinates (closely related to quaternions)
-to parametrize rotations.
-Doing so sidesteps the need for much of [SY25]'s more intricate trigonometry and vector calculus.
-Poses near the aligned configurations are handled via an "exact
-blow-up" instead of the Local Theorem of [SY25].
-
-An earlier proof that follows [SY25] closely is preserved at the tag
-[`lean-v4.35.0`](https://github.com/jcreedcmu/Noperthedron/tree/lean-v4.35.0).
+The Lean 4 proof uses only the three standard axioms
+`[propext, Classical.choice, Quot.sound]`. A [full build](#build-performance)
+finds and kernel-checks the certificates for all 15 regions in about two
+minutes on a 16-core machine.
 
 ## Statement
 
@@ -43,16 +37,28 @@ import CayleyKernel.Main
 
 ## How the proof fits together
 
-[The design notes](Cayley/DESIGN.md) explain the reduction and the case analysis.
+The key observation is that the orientation of the screen axes doesn't
+affect containment. Two [projective coordinates](Cayley/Soundness/Reduction/Projective.lean)
+describe the line of sight, and three Cayley coordinates describe the
+relative rotation of the two copies.
+
+For a whole box of poses, we can often find one inner point and **two
+fixed normals**. Along either normal, the inner point has a positive score
+at least as high as every outer vertex. The normals point to opposite sides
+of the screen, so a positive combination lies in the screen and preserves
+the inequalities. Its positive score guarantees a nonzero direction.
+This gives a separating line that can turn as the view changes.
+The [design notes](Cayley/DESIGN.md) derive the formula and explain how
+factoring out the radial coordinate handles contact at exact alignment.
 
 1. **Reduce the geometry.** [Shadow.lean](Cayley/Soundness/Reduction/Shadow.lean)
    uses central symmetry to eliminate the translation.
    [Reduced.lean](Cayley/Soundness/Reduction/Reduced.lean) uses rotational symmetries
    and five Cayley charts to restrict the remaining possibilities.
-   [Main.lean](Cayley/Soundness/Main.lean) shows that 15 boxes cover them.
+   [Bridge.lean](Cayley/Soundness/Bridge.lean) shows that 15 boxes cover them.
 2. **Find a certificate.** [CayleySearch.lean](CayleySearch.lean) uses floating-point
    arithmetic to search for a tree of subdivisions. Each leaf gives either a reason
-   the box lies outside the reduced domain or a direction showing that an inner
+   the box lies outside the reduced domain or two normals showing that an inner
    point cannot project strictly inside the outer shadow. That point can be a
    vertex or a point on a segment between two vertices.
 3. **Check the certificate.** The [checker](Cayley/Checker/) uses exact integer
@@ -74,17 +80,14 @@ import CayleyKernel.Main
 
 ### Size of the case analysis
 
-The current Lean search produces 15 certificate trees with **176,779 leaves** in total.
-Each worker searches its piece independently, so the order in which workers
-finish does not affect the trees.
+The search produced 15 trees with **91,447 leaves** in a reference run.
+The 91,432 internal nodes bisect boxes along a single coordinate.
 
-| Node type | Count | Role |
+| Leaf | Count | What it proves |
 | --- | ---: | --- |
-| Split (`split`) | 176,764 | Bisect a box along one coordinate. |
-| Gap leaf (`gap`) | 123,400 | Separate an inner vertex from the interior of the outer shadow. |
-| Blended gap leaf (`blend`) | 24,167 | Use a point on a segment between two inner vertices instead. |
-| Domain leaf (`dom`) | 29,212 | Exclude a box outside the reduced domain. |
-| **All nodes** | **353,543** | |
+| Vertex witness | 60,802 | An inner vertex projects outside the interior of the outer shadow. |
+| Segment witness | 20,610 | A point between two inner vertices projects outside that interior. |
+| Domain | 10,035 | A better chart or orbit representative exists. |
 
 ## Building
 
@@ -101,21 +104,25 @@ Each worker searches one piece of a root box at a time and constructs the
 proof terms in memory. No separate certificate files or generated Lean sources
 are needed.
 
-With the soundness proof and dependencies already built, a 16-core run took
-4 min 51 s to search and kernel-check all 15 roots. Peak memory sampled across
-the build processes was 4.43 GiB (proportional set size on Linux).
-
 The final module prints the axioms of the theorem.
 
 ```
 'Cayley.Kernel.exists_not_rupert' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
+### Build performance
+
+A clean `lake build` took **2 min 3 s** on a 16-core machine with Lean 4.36.0
+and the default 16 threads. The run started with an empty project build
+directory and reused compiled dependencies. It included compiling the search,
+finding witnesses, proving soundness and kernel-checking all 15 roots.
+Peak memory was **4.83 GiB**, measured by sampling the sum of Linux
+proportional set sizes across build processes every three seconds.
+
 ### Build options
 
-CI builds the general soundness proof and runs the search and kernel checker
-on one small root box. Run `lake build` locally to check all 15 roots and the
-final theorem.
+CI builds the general soundness proof and checks one root. Run `lake build`
+locally to check all 15 roots.
 
 * `lake build Cayley` builds the general soundness theorem without running the case analysis.
 * `lake build CayleyKernel.Main` includes the case analysis. Lake caches each of the
@@ -134,23 +141,25 @@ lake build
 
 ### Exporting a certificate
 
-To get a text file for the `noperthedron-video` visualizer, run
+To export and validate the projective certificate, run
 
 ```sh
-lake exe cayleyCert export .cayley-data/cayley_cover.txt
-lake exe cayleyCert check .cayley-data/cayley_cover.txt
+lake exe cayleyCert export .cayley-data/projective_cover.txt
+lake exe cayleyCert check .cayley-data/projective_cover.txt
 ```
 
 The first command runs the same Lean search as the proof and writes all 15 trees
 in [preorder](Cayley/DESIGN.md#text-format). The second runs the integer checker
-natively. The kernel proof is independent of the file. The visualizer reads
-`cayley_cover.txt` from its project root.
+natively. The kernel proof is independent of the file. The `P1` format uses new
+view coordinates and two 3D normals per witness. The existing
+`noperthedron-video/cayley-visualizer` reader needs an update to use it.
 
 For search statistics without writing a file, run `lake exe cayleyCert search`.
 Append a root index (0–14) to search a single root. To inspect one pose, run
 `lake exe cayleyCert probe 5 0.25 0.1 -0.1 0.3 0.15`. The five numbers after
 the root index are coordinates in that [root box](Cayley/Checker/Tree.lean).
-The reported edge violation is a floating-point estimate.
+The reported edge violation is relative to the support of the outer shadow
+and uses floating-point arithmetic.
 
 ## Blueprint
 

@@ -6,7 +6,7 @@ public meta import Lean.AddDecl
 public meta import CayleySearch
 
 /-!
-# Certifying the Cayley search
+# Certifying the projective search
 
 A worker searches one piece at a time. It submits small trees to the kernel
 using reflexivity, then joins the resulting theorems with `certified_split`.
@@ -15,7 +15,7 @@ Only the propositions about the pieces need to be exported.
 
 namespace Cayley.Kernel
 
-open Lean Elab Checker
+open Lean Elab Cayley.Checker
 
 meta section
 
@@ -31,12 +31,14 @@ private def boxE (b : Box) : Expr :=
   mkApp5 (mkConst ``Box.mk) (mkRawNatLit b.chart) (mkRawNatLit b.face)
     (mkRawNatLit b.K) (listIntE b.c) (listIntE b.h)
 
+private def normalE (a : Normal) : Expr :=
+  mkApp4 (mkConst ``Normal.mk) (mkRawNatLit a.top) (intE a.x) (intE a.y) (intE a.z)
+
 private def treeE : Tree → Expr
   | .split d l r => mkApp3 (mkConst ``Tree.split) (mkRawNatLit d) (treeE l) (treeE r)
   | .dom c => mkApp (mkConst ``Tree.dom) (mkRawNatLit c)
-  | .gap s x y => mkApp3 (mkConst ``Tree.gap) (mkRawNatLit s) (intE x) (intE y)
-  | .blend i j k x y => mkApp5 (mkConst ``Tree.blend) (mkRawNatLit i) (mkRawNatLit j)
-      (mkRawNatLit k) (intE x) (intE y)
+  | .witness i j k a d => mkApp5 (mkConst ``Tree.witness) (mkRawNatLit i) (mkRawNatLit j)
+      (mkRawNatLit k) (normalE a) (normalE d)
 
 private def leaves : Tree → Nat
   | .split _ l r => leaves l + leaves r
@@ -67,7 +69,7 @@ private def pieceName (r i : Nat) := `Cayley.Kernel ++ Name.mkSimple s!"piece_{r
 /-- Cyclic offsets chosen to balance the observed leaf counts across workers.
 The proof of each root always uses all 16 pieces in geometric order. -/
 private def pieceIndex (r worker : Nat) :=
-  let offset := #[0, 12, 6, 11, 2, 14, 11, 15, 15, 8, 4, 5, 7, 0, 0][r]!
+  let offset := #[4, 6, 13, 9, 13, 8, 7, 14, 5, 6, 9, 7, 7, 1, 13][r]!
   (worker + offset) % 16
 
 elab "cayley_batch " w:num : command => do

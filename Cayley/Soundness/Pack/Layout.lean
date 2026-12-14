@@ -38,9 +38,6 @@ structure Good : Prop where
   idx_dig : ∀ j < L.n, L.idx (L.dig j) = j
   dig_idx : ∀ m : Fin 5 → ℕ, (∀ i, m i < L.r i) → L.idx m < L.n ∧ ∀ i, L.dig (L.idx m) i = m i
 
-/-- Slot `j` is even when every exponent is even. -/
-def evSlot (j : ℕ) : Bool := (List.finRange 5).all fun i => L.dig j i % 2 == 0
-
 variable {L}
 
 theorem sum_support_eq {R : Type*} [AddCommMonoid R] (hL : L.Good) (p : MvPolynomial (Fin 5) ℤ)
@@ -98,11 +95,6 @@ theorem ev_kron (hL : L.Good) {e : PE} (h : Fits L e) (W : ℕ) :
 
 theorem abs_cf_le {e : PE} (j : ℕ) : |L.cf e j| ≤ e.nrm :=
   (PE.abs_coeff_le_l1 _ _).trans (PE.l1_le_nrm e)
-
-theorem sum_abs_cf_le (hL : L.Good) {e : PE} (h : Fits L e) :
-    ∑ j ∈ Finset.range L.n, |L.cf e j| ≤ e.nrm := by
-  refine le_trans (le_of_eq ?_) (PE.l1_le_nrm e)
-  exact (sum_support_eq hL e.mv (fits_box h) (fun _ z => |z|) (fun _ => abs_zero)).symm
 
 end Layout
 

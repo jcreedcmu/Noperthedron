@@ -1,115 +1,73 @@
-# A rational-coordinate (Cayley) proof that the Noperthedron is not Rupert
+# A projective proof of the Noperthedron theorem
 
-This is the design of the proof of `¬ IsRupert exactVerts`. Every pose coordinate is
-rational and every leaf check is exact polynomial arithmetic. This file describes the
-parametrization and the reduction, with every step.
+Run `lake build` to search and kernel-check all 15 roots and prove
+[Cayley.Kernel.exists_not_rupert](../CayleyKernel/Main.lean).
+Run `lake build Cayley` to check the general arguments alone.
 
-## Notation
+## Keep the line of sight
 
-* `P` is the hull of the 90 vertices `exactVerts = {±Rz(2πk/15) C_i}`.
-* `G = {g_k = Rz(2πk/15) : k = 0..14}` (proper symmetries); also `P = −P`.
-* `proj(x) = (x₀, x₁)`. A pose is a pair `(R_o, R_i)` of rotations. The *view* of `R` is
-  `n(R) = Rᵀ e_z` (its third row).
-* `Cay(r)` is the Cayley rotation with numerator `N(r)` (`cayleyNumeratorMatrix` in
-  NopertTriakisTetrahedron) and denominator `D(r) = 1 + |r|²`. It rotates about `r` by
-  `2·atan|r|`. `tr Cay(r) = (3 − |r|²)/(1 + |r|²)`.
-* `s(u, v) = Cay(v, −u, 0)`. Its view is the inverse stereographic image
-  `n = (2u, 2v, 1 − u² − v²)/(1 + u² + v²)`. Polar angle `φ` and azimuth `θ` satisfy
-  `u + iv = tan(φ/2)·e^{iθ}`.
-* `H_n = 2nnᵀ − I` (half-turn about `n`). `H_n = sᵀ Rz(π) s` for `s = s(u,v)`.
-* `τ = −Refl_{θ₃}`, where `θ₃` is the azimuth of `C3` and `Refl_{θ₃}` is the reflection in
-  the vertical plane through `C3`. Its entries are rational: `cos 2θ₃ = (x²−y²)/(x²+y²)` and
-  `sin 2θ₃ = 2xy/(x²+y²)` with `(x, y) = (C3₀, C3₁)`. `τ` is a half-turn about a horizontal
-  axis. It maps the 30 copies of `C3` onto themselves, but it does **not** map `P` to itself.
-* Chart bases `B₀ = I`, `B₁ = diag(1,−1,−1)`, `B₂ = diag(−1,1,−1)`, `B₃ = diag(−1,−1,1)`
-  (the Klein four-group of NopertTriakisTetrahedron's atlas), and `B₄ = τ`.
+Write the rotations as $R$ and $RQ$. The last row of $R$ gives the viewing
+direction. The first two rows merely choose axes on the screen.
+[The symmetry reduction](Soundness/Reduction/Reduced.lean) puts
+the viewing direction in the wedge $x,z\ge0$, $0\le y\le 57x/128$.
+Every such unit vector has $x+z>0$. Intersect its ray with $x+z=1$ to get
 
-## Moves that preserve the Rupert property
+$$n=(u,\tfrac{57}{128}uv,1-u),\qquad 0\le u,v\le1.$$
 
-Write `Sh(R) = proj(R P)`.
+At the pole $u=0$ any $v$ works. [Projective.lean](Soundness/Reduction/Projective.lean) keeps $R$
+throughout the reduction, avoiding the construction of a canonical outer
+rotation.
 
-1. **Offset.** Because `P = −P` and `P` is convex, a Rupert passage with an offset gives one
-   with offset 0. This is `Cayley.exists_rupPair` (via `common_center`). From now on, a Rupert pose
-   means `Sh(R_i) ⊆ interior Sh(R_o)` (the inner shadow is compact, so no closure is needed).
-2. **Common left factor.** Take `L ∈ SO(3)` with `L e_z = ±e_z`, i.e. `Rz(δ)` or `Rx(π)Rz(δ)`.
-   Then `proj ∘ L = ℓ ∘ proj` for a linear isometry `ℓ` of the plane. So `(L R_o, L R_i)` is
-   Rupert iff `(R_o, R_i)` is. Since `Rx(π)` maps the view `n` to `−n`, this move can flip
-   the outer view.
-3. **Symmetries.** `(R_o g, R_i)` and `(R_o, R_i g)` for `g ∈ G`, since `gP = P`.
-4. **Inner half-turn.** `(R_o, Rz(π) R_i)`, since `Sh(Rz(π)R) = −Sh(R) = Sh(R)` because
-   `P = −P`.
+## Reduce the relative rotation
 
-## Reduction
+Let $P$ be the convex hull of the 90 vertices $\pm g_k C_i$, where
+$g_k=R_z(2\pi k/15)$. Central symmetry eliminates translations and lets
+us turn the inner shadow by $\pi$. The inner symmetries and this half-turn
+let us replace $Q$ by any $H(n)^e Q g_k$, where $e\in\{0,1\}$ and $H(n)$
+is the half-turn about the viewing ray. Choose a representative maximizing
 
-Take a Rupert pose (offset 0).
+$$F(Q)=\max\{\operatorname{tr}(Q),\operatorname{tr}(\tau^\mathsf{T}Q)-1/8\}.$$
 
-**Step A: outer view.** Let `n = n(R_o)`. Use move 2 with `Rx(π)` to get `n_z ≥ 0`. Use move 3
-on the outer rotation to put the azimuth in `[0, 2π/15]`. To see this directly, let `(x_k,y_k)`
-be the horizontal components of the view of `R_o g_k`. Maximize `x_k + x_{k+1}` over the 15
-adjacent pairs. Comparing with the preceding and following pairs gives `x_{k+1} ≥ x_{k−1}`
-and `x_k ≥ x_{k+2}`. Since `x_{k+1} − x_{k−1} = 2 sin(2π/15) y_k`, we have `y_k ≥ 0 ≥ y_{k+1}`.
-These are the two wedge inequalities, and they hold at the pole too.
-Then the new view is `n(s(u,v))` for unique
-`(u, v)` with
+Here $\tau$ is minus the reflection in the vertical plane through $C_3$.
+It permutes the 30 copies of $C_3$, which determine the shadow near the
+pole. The two terms of $F$ select representatives near the two alignments
+$I$ and $\tau$. The bias favors $I$ when both alignments are available.
 
-    u ≥ 0,  0 ≤ v ≤ m·u,  u² + v² ≤ 1      (m ≥ tan(2π/15) rational; using a larger m is sound)
+Now choose the chart base $B_j$ maximizing $\operatorname{tr}(B_j^\mathsf{T}Q)$.
+The first four bases are the identity and the three coordinate half-turns.
+The fifth is $\tau$. [The chart lemma](Soundness/Reduction/Reduced.lean)
+gives $Q=B_j\operatorname{Cay}(r)$ with $\|r\|_\infty\le 1$ in charts
+0–3 and $\|r\|_\infty\le 2$ in chart 4.
 
-(at the pole, `u = v = 0`). Now `L := R_o s(u,v)ᵀ` fixes `e_z`, so `L = Rz(δ)`. Move 2 with
-`Lᵀ` makes `R_o = s(u,v)`.
+In charts 0 and 4 write $r=\rho c$ with $\rho=\|r\|_\infty$ and $c$ on
+one of the six faces of the unit cube. This gives six root boxes per
+alignment and one for each remaining chart, making 15 in all.
 
-**Step B: relative rotation.** Let `Q = R_oᵀ R_i`. Moves 3 (inner) and 4 act on `Q` by
-`Q ↦ Q g` and `Q ↦ H_n Q`, and leave `n` fixed. The orbit is `O(Q) = {H_n^ε Q g}`, with 30
-elements. Pick `Q* ∈ O(Q)` maximizing
+## Certify the existence of a screen direction
 
-    F(X) = max(tr X, tr(τᵀX) − δ)        (δ = 1/8)
+For a point $S\in P$, find two vectors $a,b$
+such that each $w\in\{a,b\}$ satisfies
 
-The point of `F`: every exactly aligned configuration has a representative at `Q* = I` or
-`Q* = τ`. The bias `δ` breaks ties in favour of `I` where the two aligned sheets cross. That
-happens at isolated horizontal views, where `H_n g = τ`.
+$$w\cdot QS>0,\qquad w\cdot QS\ge w\cdot T\quad\text{for every vertex }T\text{ of }P.$$
 
-**Step C: chart.** Pick `j ∈ argmax_k tr(B_kᵀ Q*)`. If `j ≤ 3`, NopertTriakisTetrahedron's
-`cayley_mem_unit_cube_of_maximal_chart` gives `Q* = B_j Cay(r)` with `r ∈ [−1,1]³`. If
-`j = 4`, then `tr(τᵀQ*) ≥ max_k≤3 tr(B_kᵀQ*) ≥ 0`, because the four Klein traces sum to 0
-(`exists_chart_trace_nonneg`). So `exists_cayleyMatrix_of_trace_nonneg` gives
-`τᵀQ* = Cay(r)` with `|r|² ≤ 3`, hence `|r|∞ ≤ 2`.
+Also require $n\cdot a>0>n\cdot b$. Then
 
-**Result.** Some reduced pose `(u, v, j, r)` is Rupert, with `R_o = s(u,v)` and
-`R_i = s(u,v) B_j Cay(r)`. It satisfies the wedge and disk inequalities, chart maximality
-`tr(B_kᵀQ) ≤ tr(B_jᵀQ)`, and orbit maximality `F(X) ≤ F(Q)` for all `X ∈ O(Q)`. Boundedness:
-`(u, v) ∈ [0,1] × [0,1/2]`, `r ∈ [−1,1]³` (charts 0–3) or `[−2,2]³` (chart 4).
+$$w_* = -(n\cdot b)a + (n\cdot a)b$$
 
-Charts 0 and 4 are *blown up*: `r = ρc` with `c` on a face of `∂[−1,1]³` (6 faces) and
-`ρ = |r|∞ ∈ [0, 1]` (chart 0) or `[0, 2]` (chart 4). Every root box has dyadic endpoints.
+lies on the screen and satisfies both inequalities by positive linearity.
+Its positive score ensures that it is nonzero. Thus $QS$ projects outside
+the interior of the outer shadow.
 
-## Polynomial form
+The certificate fixes $S,a,b$ over a box. The actual screen direction $w_*$
+may vary with the view. Only the two signs depend on the viewing coordinates.
+[View.lean](Soundness/Leaf/View.lean) minimizes each sign over its rectangle using endpoint
+values. [Scores.lean](Soundness/Leaf/Scores.lean) compares each normal with all 90 outer
+vertices in one packed integer test. [Gap.lean](Soundness/Leaf/Gap.lean) proves the support
+inequalities, including the special case where $QS$ meets its matching
+vertex at zero radius. There the test uses the displacement after removing
+the radial factor, so the proof never divides by a possibly zero radius.
 
-All checks multiply through by the positive denominators `D_o = 1 + u² + v²` and `D_r`.
-For an inner point `S ∈ P`, an outer vertex `T` and a direction `w ∈ ℚ²`:
-
-    gap(S,T,w)·D_o·D_r = α(u,v) · (B_j N(r) S − D_r(r) T),
-    α = w₀·N_o[0,:] + w₁·N_o[1,:]
-
-This is a bilinear form: degree ≤ 2 in each of `u, v`, times degree ≤ 2 in each of the three
-`r` (or `c, ρ`) variables. In the normalized box coordinates `t ∈ [-1,1]⁵` it is bounded below
-either by its coefficients (constant term minus the absolute values of the terms with an odd
-exponent and the negative terms with all-even exponents) or by its least Bernstein coefficient.
-
-## Certificates
-
-A gap certificate gives a point `S ∈ P` and a nonzero direction `w` such that the projection
-of `R_i S` scores at least as high as every projected outer vertex. By convexity the same
-bound holds on the whole outer shadow, and it is strict on the interior. This rules out
-a Rupert passage even at exact contact. Both vertices and blends give points of `P` directly.
-
-* **Domain:** one reduction inequality is strictly violated on the whole box.
-* **Global:** `(S, w)`: the lower bound of `gap(S,T,w)·D_oD_r` is `≥ 0` for all 90 `T`.
-* **Blown-up (charts 0, 4):** `(S, w)` with paired vertex `σ(S) = B_j S` (`σ = id` for
-  chart 0; for chart 4, `S` must be one of the 30 `C3` copies). Then exactly
-  `gap(S, σS) D_oD_r = 2ρ · α · B_j (c×S + ρ c×(c×S))`. The checker bounds the bracket
-  `L ≥ 0`, together with the plain gaps for `T ≠ σS`. This is the blow-up/zoom step. Nothing
-  else is needed because the aligned set is exactly `ρ = 0`.
-
-## Irrational data
+## Support and contact
 
 The checker computes all 90 vertices from three seed points and the sine and cosine
 tables. Their products have denominator `2^160` and coordinate error at most `2⁻⁶¹`.
@@ -118,105 +76,87 @@ Storing the result over `2^80` leaves three zero bits in each numerator. Consequ
 every blend `((8 − k) S_a + k S_c)/8` is exact on the stored grid. Its coordinate error
 is a convex combination of the two endpoint errors, so the same `ε` suffices.
 
-An orthogonal matrix takes a coordinate error of `ε` to at most `2ε` per coordinate.
-After clearing denominators the two points together cost at most `4 D_o D_r ε‖w‖₁`,
-with `D_o ≤ 2` and `D_r ≤ 13`. At paired contact the linear map
-`S ↦ c×S + ρ c×(c×S)` takes coordinate errors to at most `10ε`. Thus the same margin
-`128ε‖w‖₁` covers both the ordinary gap and the divided gap `2L`, before multiplying by
-the integer chart scale. The domain tests allow `9ε` in the trace for the error in `g_k`.
+For each normal the checker finds the maximum tabulated outer score by
+verifying a proposed maximizing vertex. It compares that score to the
+moving inner point using a single polynomial after clearing the positive
+denominator $D=1+\|r\|^2$. The margin $128\varepsilon\|w\|_1$ covers
+the coordinate errors after rotation and multiplication by $D\le 13$.
 
-## Why chart 4 and the bias
+When the box touches $\rho=0$ and $B_j S$ is a known outer vertex,
+the checker verifies that this vertex supports the outer hull for each
+normal, allowing for rounding. For this vertex the comparison factors as
 
-* The z-axis view of the Noperthedron is an exact regular 30-gon: only the `C3` copies lie
-  on the hull. Near the pole, the hull consists of `C3` copies only. Their orbit has the extra
-  half-turn symmetry `τ`, so the poses `(n, τ)` with `n` near the pole are exactly aligned
-  (zero margin) without being symmetric poses of `P`. Hence chart 4. [SY25] handles these
-  with its local theorem.
-* Where the `τ` sheet meets the `I` sheet (two horizontal views per wedge, `H_n g = τ`), the
-  plain max-trace reduction ties. The bias `δ` fixes this.
+$$D(QS-B_jS)=2\rho B_j\big(c\times S+\rho c\times(c\times S)\big).$$
 
-## The certificate
+The checker bounds the score of the bracket after applying $B_j$.
+Multiplying back by $2\rho\ge 0$ proves the desired non-strict inequality.
 
-The floating-point search in [CayleySearch.lean](../CayleySearch.lean) solves
-for a separating direction on the whole box. The search is untrusted. The kernel still checks
-each proposed witness using the original integer polynomial tests.
+## Check the remaining inequalities
 
-### Finding directions
+The half-turn about the viewing ray is
 
-Fix an inner point `S`. The two groups of variables in the gap polynomial are disjoint.
-Write `A_i` for the 9 quadratic Bernstein controls of the first two rows of the outer
-numerator and `B_j, d_j` for the 27 controls of the relative rotation numerator (including
-the chart base) and denominator. The gap against outer vertex `T` has controls
+$$H(n)=\frac{2nn^\mathsf{T}-(n\cdot n)I}{n\cdot n}.$$
 
-    wᵀ A_i (B_j S − d_j T).
+Its denominator is positive. Clearing it gives polynomials of degree at most
+two in each viewing coordinate, even in the symmetry tests.
+[Orbit.lean](Soundness/Leaf/Orbit.lean) identifies the exact polynomial with the difference
+of rotation scores. [Domain.lean](Soundness/Leaf/Domain.lean) bounds the table errors.
+All polynomial tests use the same quadratic Bernstein bound.
 
-When all `d_j` are positive, set `q_j = B_j S / d_j`. For each `i`, all comparisons reduce to
+[CayleySearch.lean](../CayleySearch.lean) searches in floating point.
+For each candidate $S$ it clips a polygon in a plane of possible normals,
+using a violated inequality as the next cut. It tries vertices first and
+then points on segments between nearby projected vertices.
+[Leaf.lean](Checker/Leaf.lean) checks the resulting
+integer witnesses. [Prove.lean](../CayleyKernel/Prove.lean) submits
+subtrees of at most 16 leaves to the kernel by reflexivity and joins their
+proofs. [Bridge.lean](Soundness/Bridge.lean) proves that the roots cover the required
+poses. Neither the floating-point search nor a saved certificate is a
+hypothesis of the final theorem.
 
-    min_j wᵀ A_i q_j > max_T wᵀ A_i T.
+## Size of the certificate
 
-This takes two scans of lengths 27 and 90. The minimizing and maximizing indices give a
-linear inequality in `w`. Fix one component of `w` to ±1 using a separating edge normal at
-the centre of the box, and let the other range over `[-2,2]`. If an endpoint fails, the
-violated inequality cuts off an interval. Once both endpoints pass, linearity proves every
-intermediate direction works for this control. After all nine controls, choose a rational
-in the surviving interval with small denominator and clear denominators. The checker accepts
-components up to 1024. The search can miss a witness and subdivide further.
+| Leaf | Count |
+| --- | ---: |
+| Inner vertex | 60,802 |
+| Point on a segment | 20,610 |
+| Better chart | 299 |
+| Better orbit score without a half-turn | 5,026 |
+| Better orbit score with a half-turn | 4,710 |
+| **Total** | **91,447** |
 
-At a paired contact with `ρ ∈ [0,h]`, the first nine inner controls equal the paired vertex.
-We require it to beat every other outer vertex, and the remaining controls to beat it.
-Indeed, for any fixed controls of the other variables, the paired gap is `ρ L(ρ)` with
-`L` linear. Its three radial Bernstein controls are `0, h L(0)/2, h L(h)`. The last two
-therefore test exactly the endpoint signs of the divided gap.
+Of the vertex leaves, 4,907 handle contact. The 16 workers check a total
+of 9,949 subtrees by reflexivity before joining the results.
 
-### Choosing points and splitting
+The half-turn introduces four extra powers of the dyadic denominator.
+Using the full 80 fractional bits of the symmetry table made 548 half-turn
+leaves exceed the usual coefficient norm limit. For these symmetry tests
+the checker rounds the table to 60 fractional bits. Rounding to nearest
+adds at most $2^{-61}$ to the table error of at most $2^{-71}$, keeping
+the total below $2^{-60}$. [Orbit.lean](Soundness/Leaf/Orbit.lean) proves this bound.
+The largest half-turn coefficient norm bound drops from 297 to 277 bits.
+This lets all tests use 288-bit slots and a single Bernstein bound with a $2^{278}$ norm guard.
 
-At the centre of the box the search ranks projected inner vertices by how far they lie
-beyond a supporting edge of the outer hull. Antipodes give equivalent tests with opposite
-directions. If no vertex works, the search tries points `((8 − k) v_a + k v_c)/8` between
-a promising vertex and a nearby projected vertex. A blend can work when the best vertex
-changes across the box. On chart 0 at `ρ = 0` it cannot strictly beat both endpoints.
+## Text format
 
-The search first splits each root four levels deep for parallelism. After that it prefers
-the split that certifies the most children immediately, breaking ties by scaled width.
-Face coordinates retain weight as `ρ` tends to zero because the divided gap depends on them.
-An orbit comparison that loses at the centre or a corner cannot exclude the box.
-For candidates that survive this filter we run the exact domain test. The search reuses
-successful leaf witnesses from the chosen split.
-
-### Checking in bounded pieces
-
-[CayleyKernel/Prove.lean](../CayleyKernel/Prove.lean) hands each of 16 workers one
-piece of each root. Cyclic shifts distribute the difficult pieces across workers.
-Each worker searches one piece at a time, with a limit of 8,192 leaves and 50 more
-levels of subdivision. Exceeding either bound fails the build.
-
-In a reference run the largest piece had 4,949 leaves. The 15 trees together had
-176,779 leaves (123,400 gap, 24,167 blended, 29,212 domain). Floating-point choices
-can change the trees. Only acceptance by the exact checker matters for the proof.
-
-The worker submits a private theorem for each maximal subtree of at most 16 leaves. Its proof
-uses `certified_chunk b t (Eq.refl true)`, so the kernel has to reduce `checkTree b t`
-to `true`. Each declaration gets a fresh reduction cache. The theorem states just
-`Certified b`, meaning that *some* accepted tree exists for the box.
-
-Given certificates for the two halves, `certified_split` constructs one for the parent.
-It joins the two existential witnesses at a split node. The kernel only needs to compare
-the child boxes with the result of that split. The same lemma joins the 16 pieces of
-each root. The coverage proof can therefore reason about ordinary trees throughout.
-
-### Text format
-
-[`cayleyCert export`](../CayleyCert.lean) writes 15 trees in `rootBox` order,
-separated by whitespace. The first three roots are charts 1–3, followed by
-faces 0–5 of chart 0 and then faces 0–5 of chart 4. Each tree is a preorder
-sequence of whitespace-separated tokens.
+`lake exe cayleyCert export FILE` writes a `P1` header followed by 15
+whitespace-separated preorder trees in [rootBox](Checker/Tree.lean) order.
+The first two coordinates of every root range over the unit square.
+Each child inherits its parent's chart and face.
 
 | Token | Meaning |
 | --- | --- |
-| `S<d>` | Bisect coordinate `d` (0–4), then read the lower and upper subtrees in that order. |
-| `D<code>` | Exclude the box by the indicated domain inequality. |
-| `G<s>:<x>:<y>` | Use inner vertex `s` and integer direction `(x,y)`. |
-| `B<a>:<c>:<k>:<x>:<y>` | Use the blend `((8-k) v_a + k v_c)/8` and direction `(x,y)`. |
+| `S<d>` | Bisect axis $d$ (0–4). Read the lower subtree, then the upper one. |
+| `D<code>` | Exclude the box by a chart or orbit comparison. |
+| `W<i>:<j>:<k>:<topA>:<ax>:<ay>:<az>:<topB>:<bx>:<by>:<bz>` | Use $S=((8-k)v_i+k v_j)/8$ and two integer normals. |
 
-Vertex indices follow [the checker's table](Checker/Data.lean). The root and
-the path of splits determine each box, so no coordinates appear in the file.
+The two `top` indices identify the outer vertices used in the support
+checks. A vertex witness has $k=0$. For codes 2–6, compare against
+chart `code - 2`. For codes 7–66, put `m = code - 7`. Use the half-turn
+when `m >= 30`, rotation index `(m / 2) % 15` (integer division), and
+the identity or $\tau$ term of the score for even or odd `m`, respectively.
+
+To draw a witness at a particular view, compute $w_*$ as above. The plane
+$w_*\cdot x=w_*\cdot QS$ passes through the transformed inner point,
+contains the viewing direction, and has the entire outer hull on one side.
+It projects to the separating line. Domain leaves have no such witness.

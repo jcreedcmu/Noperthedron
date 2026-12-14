@@ -4,7 +4,7 @@ import CayleySearch
 import Lean.Data.Json.Parser
 
 /-!
-Standalone search, text export for noperthedron-video, and native validation.
+Standalone search, projective certificate export, and native validation.
 The kernel proof runs the same search without reading or writing these files.
 -/
 
@@ -14,14 +14,15 @@ namespace CayleyCert
 
 /-! ## Text format
 
-15 trees in rootBox order. Each split is followed by the lower subtree and
+The P1 header precedes 15 trees in rootBox order. Each split is followed by the lower subtree and
 then the upper subtree. Only the split axes and leaf witnesses are stored. -/
+
+def encodeNormal (a : Normal) := s!"{a.top}:{a.x}:{a.y}:{a.z}"
 
 def encode (out : String) : Tree → String
   | .split d l r => encode (encode (out ++ s!"S{d} ") l) r
   | .dom c => out ++ s!"D{c} "
-  | .gap i x y => out ++ s!"G{i}:{x}:{y} "
-  | .blend i j k x y => out ++ s!"B{i}:{j}:{k}:{x}:{y} "
+  | .witness i j k a d => out ++ s!"W{i}:{j}:{k}:{encodeNormal a}:{encodeNormal d} "
 
 section
 open Std.Internal.Parsec Std.Internal.Parsec.String
@@ -31,6 +32,10 @@ private def signed : Parser Int := do
     skip
     return -(← digits : Nat)
   return (← digits)
+
+private def parseNormal : Parser Normal := do
+  return ⟨← skipChar ':' *> digits, ← skipChar ':' *> signed,
+    ← skipChar ':' *> signed, ← skipChar ':' *> signed⟩
 
 private def separator : Parser Unit := do
   if let some c ← peek? then
@@ -47,15 +52,16 @@ def parseTree : Nat → Parser Tree
         separator
         return Tree.split d (← parseTree n) (← parseTree n)
       | 'D' => pure (Tree.dom (← digits))
-      | 'G' => pure (Tree.gap (← digits) (← skipChar ':' *> signed) (← skipChar ':' *> signed))
-      | 'B' => pure (Tree.blend (← digits) (← skipChar ':' *> digits) (← skipChar ':' *> digits)
-          (← skipChar ':' *> signed) (← skipChar ':' *> signed))
+      | 'W' => pure (Tree.witness (← digits) (← skipChar ':' *> digits) (← skipChar ':' *> digits)
+          (← parseNormal) (← parseNormal))
       | c => fail s!"unknown tree token '{c}'"
     separator
     return t
 
 def parseAll (s : String) : Except String (Array Tree) := Parser.run (do
   ws
+  skipString "P1"
+  separator
   let mut roots := #[]
   for _ in [:15] do
     roots := roots.push (← parseTree 200)
@@ -86,8 +92,8 @@ def stats (b : Box) (depth : Nat) : Tree → Stats
   | .split d l r =>
     let (x, y) := b.split d
     stats x (depth+1) l + stats y (depth+1) r
-  | .gap .. => { gap := 1, depth, maxK := b.K }
-  | .blend .. => { blend := 1, depth, maxK := b.K }
+  | .witness _ _ 0 _ _ => { gap := 1, depth, maxK := b.K }
+  | .witness .. => { blend := 1, depth, maxK := b.K }
   | .dom .. => { dom := 1, depth, maxK := b.K }
 
 /-- Keep only the statistics and optional text after each bounded search. -/
@@ -113,7 +119,7 @@ def search (roots : List Nat) (path : Option System.FilePath) : IO Unit := do
   let work := roots.map fun r =>
     (Array.range 16).map fun i => Task.spawn fun _ => searchPiece r i path.isSome
   let mut total : Stats := {}
-  let mut out := ""
+  let mut out := "P1 "
   for r in roots, jobs in work do
     let (s, text) ← assemble r 0 jobs path.isSome (Search.pieceAxes r)
     IO.println s!"root {r}: {s}"
@@ -172,7 +178,7 @@ def run (args : List String) : IO Unit := do
   | ["probe", r, u, v, x, y, z] =>
     let coords ← #[u, v, x, y, z].mapM coordinate
     let (gap, i, n) ← IO.ofExcept <| Search.probe (← rootIndex r) coords
-    IO.println s!"maximum edge violation {margin gap} at vertex {i}, outer hull has {n} edges"
+    IO.println s!"maximum relative edge violation {margin gap} at vertex {i}, outer hull has {n} edges"
   | _ => throw <| IO.userError <|
       "usage: cayleyCert (export FILE | search [ROOT] | check FILE | probe ROOT U V X Y Z)"
 

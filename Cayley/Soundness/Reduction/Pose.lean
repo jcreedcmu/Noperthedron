@@ -6,20 +6,13 @@ public import Cayley.Soundness.Reduction.CayleyMatrix
 @[expose] public section
 
 /-!
-# Reduced poses in Cayley coordinates
-
-The outer rotation is `s(u, v) = Cay(v, -u, 0)`; the inner rotation is
-`s(u, v) · B_j · Cay(r)` for a chart base `B_j`. `Reduced u v j r` collects the
-inequalities that the reduction (`Cayley.Soundness.Reduction.Reduced`) guarantees.
+# Chart bases and the orbit score
 -/
 
 namespace Cayley
 
 open Noperthedron Real
 open scoped Matrix
-
-/-- The outer rotation with stereographic view coordinates `(u, v)`. -/
-noncomputable def outerRot (u v : ℝ) : Matrix (Fin 3) (Fin 3) ℝ := cayleyMatrix v (-u) 0
 
 /-- The Cayley rotation of a vector. -/
 noncomputable def cayV (r : Fin 3 → ℝ) : Matrix (Fin 3) (Fin 3) ℝ := cayleyMatrix (r 0) (r 1) (r 2)
@@ -43,27 +36,12 @@ noncomputable def chartB : ℕ → Matrix (Fin 3) (Fin 3) ℝ
   | 3 => !![-1, 0, 0; 0, -1, 0; 0, 0, 1]
   | _ => tauR
 
-/-- The half-turn about the outer view, `sᵀ Rz(π) s`. -/
-noncomputable def Hmat (u v : ℝ) : Matrix (Fin 3) (Fin 3) ℝ := (outerRot u v)ᵀ * ZR * outerRot u v
-
 /-- The orbit score `F(X) = max(tr X, tr(τᵀX) − 1/8)`. -/
 noncomputable def Fsc (X : Matrix (Fin 3) (Fin 3) ℝ) : ℝ :=
   max (Matrix.trace X) (Matrix.trace (tauRᵀ * X) - 1 / 8)
 
 /-- The relative rotation in chart `j`. -/
 noncomputable def Qm (j : ℕ) (r : Fin 3 → ℝ) : Matrix (Fin 3) (Fin 3) ℝ := chartB j * cayV r
-
-/-- The reduced domain. -/
-structure Reduced (u v : ℝ) (j : ℕ) (r : Fin 3 → ℝ) : Prop where
-  j_lt : j < 5
-  u_nonneg : 0 ≤ u
-  v_nonneg : 0 ≤ v
-  wedge : v ≤ 57 / 128 * u
-  disk : u ^ 2 + v ^ 2 ≤ 1
-  chart : ∀ k < 5, Matrix.trace ((chartB k)ᵀ * Qm j r) ≤ Matrix.trace ((chartB j)ᵀ * Qm j r)
-  orbit : ∀ (e : Bool) (k : ℕ),
-    Fsc ((if e then Hmat u v else 1) * Qm j r * gR k) ≤ Fsc (Qm j r)
-  rb : ∀ i, |r i| ≤ (if j = 4 then 2 else 1)
 
 /-! ## Orthogonality -/
 
@@ -97,9 +75,6 @@ theorem ZR_mem_SO3 : ZR ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ := by
   exact ⟨by ext a b; fin_cases a <;> fin_cases b <;>
       simp [ZR, Matrix.mul_apply, Fin.sum_univ_three],
     by simp [ZR, Matrix.det_fin_three]⟩
-
-theorem outerRot_mem_SO3 (u v : ℝ) : outerRot u v ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ :=
-  cayleyMatrix_mem_SO3 _ _ _
 
 theorem cayV_mem_SO3 (r : Fin 3 → ℝ) : cayV r ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ :=
   cayleyMatrix_mem_SO3 _ _ _

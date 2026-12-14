@@ -7,11 +7,10 @@ public import Mathlib.LinearAlgebra.CrossProduct
 @[expose] public section
 
 /-!
-# Semantics of kernel boxes, and the geometric core of a gap leaf
+# Dyadic boxes and relative rotations
 
-A point of a kernel box `b` at normalized coordinates `t ∈ [-1,1]⁵` is
-`X = (c + h t) / 2^K`. `gap_core` turns two families of real inequalities (one per outer
-vertex, and the blown-up paired test) into `¬ RupPair`.
+The normalized coordinates t in [-1,1]⁵ give the point (c + h t) / 2^K.
+Near a contact, factor the radial coordinate out of the displacement.
 -/
 
 namespace Cayley
@@ -71,21 +70,6 @@ theorem _root_.Cayley.Checker.Box.exists_kpt {b : Checker.Box} {X : Fin 5 → �
     · field_simp
       ring
 
-/-- The pose-validity facts the leaf proofs need about a box point. -/
-structure PtOK (chart face : ℕ) (X : Fin 5 → ℝ) : Prop where
-  disk : X 0 ^ 2 + X 1 ^ 2 ≤ 1
-  rb : ∀ i, |rOf (kblow chart) face X i| ≤ 2
-  blow : kblow chart = true → 0 ≤ X 4 ∧ X 4 ≤ 2 ∧ |X 2| ≤ 1 ∧ |X 3| ≤ 1
-
-/-- A box point that would be a reduced Rupert pose. -/
-def Bad (chart face : ℕ) (X : Fin 5 → ℝ) : Prop :=
-  Reduced (X 0) (X 1) chart (rOf (kblow chart) face X) ∧
-    RupPair (outerRot (X 0) (X 1)) (outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X))
-
-/-- The outer numerator at a box point. -/
-noncomputable def NoR (X : Fin 5 → ℝ) : Matrix (Fin 3) (Fin 3) ℝ :=
-  cayleyNumeratorMatrix (X 1) (-X 0) 0
-
 /-- The chart weights `κⱼ` and the integer chart matrices `Mⱼ = κⱼ Bⱼ`, as reals. -/
 noncomputable def kapJ (j : ℕ) : ℝ := (Checker.chartKI j : ℝ)
 
@@ -109,12 +93,6 @@ theorem kapJ_ge (j : ℕ) : 1 ≤ kapJ j := by
 
 /-! ## Real-number facts -/
 
-theorem lin_smul (w0 w1 c : ℝ) (x : Fin 3 → ℝ) : lin w0 w1 (c • x) = c * lin w0 w1 x := by
-  simp [lin]; ring
-
-theorem lin_sub (w0 w1 : ℝ) (x y : Fin 3 → ℝ) : lin w0 w1 (x - y) = lin w0 w1 x - lin w0 w1 y := by
-  simp [lin]; ring
-
 /-- An orthogonal matrix moves each coordinate of an `ε`-small vector by at most `2ε`. -/
 theorem abs_mulVec_le {R : Matrix (Fin 3) (Fin 3) ℝ} (hR : Rᵀ * R = 1) {e : Fin 3 → ℝ} {ε : ℝ}
     (he : ∀ i, |e i| ≤ ε) (i : Fin 3) : |(R *ᵥ e) i| ≤ 2 * ε := by
@@ -131,24 +109,6 @@ theorem abs_mulVec_le {R : Matrix (Fin 3) (Fin 3) ℝ} (hR : Rᵀ * R = 1) {e : 
       sq_nonneg ((R *ᵥ e) 2)]
   rw [abs_le]
   constructor <;> nlinarith [sq_nonneg ((R *ᵥ e) i - 2 * ε), sq_nonneg ((R *ᵥ e) i + 2 * ε)]
-
-theorem abs_lin_mulVec_le {R : Matrix (Fin 3) (Fin 3) ℝ} (hR : Rᵀ * R = 1) {e : Fin 3 → ℝ}
-    {ε : ℝ} (he : ∀ i, |e i| ≤ ε) (w0 w1 : ℝ) :
-    |lin w0 w1 (R *ᵥ e)| ≤ 2 * ε * (|w0| + |w1|) := by
-  have h0 := abs_mulVec_le hR he 0
-  have h1 := abs_mulVec_le hR he 1
-  unfold lin
-  calc |w0 * (R *ᵥ e) 0 + w1 * (R *ᵥ e) 1| ≤ |w0| * |(R *ᵥ e) 0| + |w1| * |(R *ᵥ e) 1| := by
-        rw [← abs_mul, ← abs_mul]; exact abs_add_le _ _
-    _ ≤ |w0| * (2 * ε) + |w1| * (2 * ε) := by gcongr
-    _ = _ := by ring
-
-theorem gap_identity (w0 w1 : ℝ) (Ro B C : Matrix (Fin 3) (Fin 3) ℝ) (Do κ Dr : ℝ)
-    (y z : Fin 3 → ℝ) :
-    lin w0 w1 ((Do • Ro) *ᵥ ((κ • B * (Dr • C)) *ᵥ y)) - κ * Dr * lin w0 w1 ((Do • Ro) *ᵥ z) =
-      Do * κ * Dr * (lin w0 w1 ((Ro * (B * C)) *ᵥ y) - lin w0 w1 (Ro *ᵥ z)) := by
-  simp only [← Matrix.mulVec_mulVec, Matrix.smul_mulVec, Matrix.mulVec_smul, lin_smul]
-  ring
 
 theorem num_sub_denom (r S : Fin 3 → ℝ) :
     cayleyNumeratorMatrix (r 0) (r 1) (r 2) *ᵥ S - cayleyDenom (r 0) (r 1) (r 2) • S =
@@ -206,137 +166,6 @@ theorem pairOf_eq {chart s t : ℕ} (hs : s < 90) (h : pairOf chart s = some t) 
     rw [h0]
     ext i; fin_cases i <;> simp [chartB, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
   · rw [h4]; exact tau_pair s t hs h
-
-theorem PtOK.outer_denom {chart face X} (h : PtOK chart face X) :
-    1 ≤ cayleyDenom (X 1) (-X 0) 0 ∧ cayleyDenom (X 1) (-X 0) 0 ≤ 2 := by
-  unfold cayleyDenom
-  constructor <;> nlinarith [h.disk, sq_nonneg (X 0), sq_nonneg (X 1)]
-
-theorem PtOK.relative_denom {chart face X} (h : PtOK chart face X) :
-    let r := rOf (kblow chart) face X
-    1 ≤ cayleyDenom (r 0) (r 1) (r 2) ∧ cayleyDenom (r 0) (r 1) (r 2) ≤ 13 := by
-  intro r
-  have hsq (i) : r i ^ 2 ≤ 2 ^ 2 := by
-    rw [← sq_abs]
-    exact pow_le_pow_left₀ (abs_nonneg _) (h.rb i) 2
-  unfold cayleyDenom
-  constructor
-  · linarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
-  · linarith [hsq 0, hsq 1, hsq 2]
-
-/-! ## The geometric core of a gap leaf -/
-
-/-- Both tests use the same allowance for errors in the tabulated coordinates. -/
-noncomputable def gapMargin (chart : ℕ) (w0 w1 : ℝ) : ℝ :=
-  128 * kapJ chart * (1 / 2 ^ 60) * (|w0| + |w1|)
-
-/-- The ordinary support gap with the chart and Cayley denominators cleared. -/
-noncomputable def scaledGap (chart face : ℕ) (X : Fin 5 → ℝ) (w0 w1 : ℝ) (S T : Fin 3 → ℝ) : ℝ :=
-  let r := rOf (kblow chart) face X
-  let R := outerRot (X 0) (X 1)
-  cayleyDenom (X 1) (-X 0) 0 * kapJ chart * cayleyDenom (r 0) (r 1) (r 2) *
-    (lin w0 w1 ((R * Qm chart r) *ᵥ S) - lin w0 w1 (R *ᵥ T))
-
-/-- For a paired vertex the scaled gap is `ρ` times this quantity. -/
-noncomputable def dividedGap (chart face : ℕ) (X : Fin 5 → ℝ) (w0 w1 : ℝ) (S : Fin 3 → ℝ) : ℝ :=
-  let c := faceR face (X 2) (X 3)
-  2 * lin w0 w1 (NoR X *ᵥ (chartMR chart *ᵥ dividedDisplacement c (X 4) S))
-
-/-- One point of the inner hull suffices. Each outer vertex can be handled by
-the ordinary gap, or by the divided gap when it coincides with the point at alignment. -/
-theorem gap_core (chart face : ℕ) (hj : chart < 5) (X : Fin 5 → ℝ) (hpt : PtOK chart face X)
-    (S : ℝ³) (hs : S ∈ exactHull) (w0 w1 : ℤ) (hw : w0 ≠ 0 ∨ w1 ≠ 0)
-    (Ŝ : Fin 3 → ℝ) (hS : ∀ i, |(S.ofLp - Ŝ) i| ≤ 1 / 2 ^ 60)
-    (Th : ℕ → Fin 3 → ℝ) (hT : ∀ tt < 90, ∀ i, |(vtx tt - Th tt) i| ≤ 1 / 2 ^ 60)
-    (hv : ∀ tt < 90,
-      gapMargin chart w0 w1 ≤ scaledGap chart face X w0 w1 Ŝ (Th tt) ∨
-      (kblow chart = true ∧ vtx tt = chartB chart *ᵥ S.ofLp ∧
-        gapMargin chart w0 w1 ≤ dividedGap chart face X w0 w1 Ŝ)) :
-    ¬ RupPair (outerRot (X 0) (X 1)) (outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) := by
-  simp only [gapMargin, scaledGap, dividedGap] at hv
-  set r := rOf (kblow chart) face X
-  set Ro := outerRot (X 0) (X 1)
-  set Ri := Ro * Qm chart r
-  set ε : ℝ := 1 / 2 ^ 60
-  set κ := kapJ chart
-  set Do := cayleyDenom (X 1) (-X 0) 0
-  set Dr := cayleyDenom (r 0) (r 1) (r 2)
-  set W := |(w0 : ℝ)| + |(w1 : ℝ)|
-  have hε : 0 < ε := by positivity
-  have hκ := kapJ_ge chart
-  have hDo := hpt.outer_denom
-  have hDr := hpt.relative_denom
-  have hprod : 0 < Do * κ * Dr := by have := hDo.1; have := hDr.1; positivity
-  have hRo : Roᵀ * Ro = 1 := SO3_transpose_mul (outerRot_mem_SO3 _ _)
-  have hRiSO : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ :=
-    Submonoid.mul_mem _ (outerRot_mem_SO3 _ _)
-      (Submonoid.mul_mem _ (chartB_mem_SO3 _) (cayV_mem_SO3 _))
-  have hRi : Riᵀ * Ri = 1 := SO3_transpose_mul hRiSO
-  have hw' : (w0 : ℝ) ≠ 0 ∨ (w1 : ℝ) ≠ 0 := by exact_mod_cast hw
-  apply not_rupPair_of_sep Ro Ri S hs w0 w1 hw'
-  intro T
-  obtain ⟨tt, htt, rfl⟩ := vIdx_surj T
-  set Sv := S.ofLp
-  change lin w0 w1 (Ro *ᵥ vtx tt) ≤ lin w0 w1 (Ri *ᵥ Sv)
-  rcases hv tt htt with hgap | ⟨hbl, hσ, hL⟩
-  · -- The two vertex errors cost at most 4εW before clearing denominators.
-    have hi := abs_lin_mulVec_le (ε := ε) hRi hS w0 w1
-    have ho := abs_lin_mulVec_le hRo (hT tt htt) w0 w1
-    rw [Matrix.mulVec_sub, lin_sub] at hi ho
-    have hmargin : Do * κ * Dr * (4 * ε * W) ≤ 128 * κ * ε * W := by
-      calc
-        _ ≤ 2 * κ * 13 * (4 * ε * W) := by
-          have : 1 ≤ Dr := hDr.1
-          gcongr <;> first | exact hDo.2 | exact hDr.2
-        _ ≤ _ := by linarith [show 0 ≤ κ * ε * W by positivity]
-    have h := le_of_mul_le_mul_left (hmargin.trans hgap) hprod
-    unfold W at h
-    linarith only [h, (abs_le.mp hi).1, (abs_le.mp ho).2]
-  · -- At alignment the ordinary gap vanishes. Compare the divided gaps instead.
-    obtain ⟨hρ0, hρ2, hs2, hs3⟩ := hpt.blow hbl
-    set c := faceR face (X 2) (X 3)
-    set ρ := X 4
-    set M := chartMR chart
-    set B := chartB chart
-    have hc : ∀ i, |c i| ≤ 1 := faceR_bound _ _ _ hs2 hs3
-    have hrc : r = ρ • c := by simp [r, rOf, hbl, c, ρ]
-    have hM : M = κ • B := chartMR_eq _ hj
-    have hNo : NoR X = Do • Ro := cayleyNumeratorMatrix_eq_denom_smul _ _ _
-    set Lt := 2 * lin w0 w1 (NoR X *ᵥ (M *ᵥ dividedDisplacement c ρ Sv))
-    set Lh := 2 * lin w0 w1 (NoR X *ᵥ (M *ᵥ dividedDisplacement c ρ Ŝ))
-    have hRB : (Ro * B)ᵀ * (Ro * B) = 1 :=
-      SO3_transpose_mul (Submonoid.mul_mem _ (outerRot_mem_SO3 _ _) (chartB_mem_SO3 _))
-    have hdiff : |Lt - Lh| ≤ 80 * κ * ε * W := by
-      set y := dividedDisplacement c ρ (Sv - Ŝ)
-      have hy := dividedDisplacement_bound hc hρ0 hρ2 hS
-      have hLd : Lt - Lh = 2 * (Do * κ) * lin w0 w1 ((Ro * B) *ᵥ y) := by
-        rw [show y = _ from map_sub (dividedDisplacement c ρ) Sv Ŝ]
-        simp only [Lt, Lh, hNo, hM, Matrix.smul_mulVec, Matrix.mulVec_smul,
-          ← Matrix.mulVec_mulVec, Matrix.mulVec_sub, lin_smul, lin_sub]
-        ring
-      rw [hLd, abs_mul, abs_mul]
-      have hl := abs_lin_mulVec_le hRB hy w0 w1
-      have hDoκ : |Do * κ| ≤ 2 * κ := by
-        rw [abs_of_nonneg (by have := hDo.1; positivity)]; nlinarith [hDo.2]
-      calc |(2 : ℝ)| * |Do * κ| * |lin w0 w1 ((Ro * B) *ᵥ y)|
-          ≤ 2 * (2 * κ) * (2 * (10 * ε) * W) := by
-            rw [abs_two]; gcongr
-        _ = 80 * κ * ε * W := by ring
-    have hid : Do * κ * Dr * (lin w0 w1 (Ri *ᵥ Sv) - lin w0 w1 (Ro *ᵥ (B *ᵥ Sv))) = ρ * Lt := by
-      have h := congrArg (fun z => lin w0 w1 (NoR X *ᵥ (M *ᵥ z)))
-        (cayV_displacement r c Sv ρ hrc)
-      simp only [hNo, hM, Matrix.smul_mulVec, Matrix.mulVec_smul, Matrix.mulVec_sub,
-        lin_smul, lin_sub] at h
-      simp only [Ri, Qm, Lt, hNo, hM, Matrix.smul_mulVec, Matrix.mulVec_smul,
-        ← Matrix.mulVec_mulVec, lin_smul]
-      linear_combination h
-    have hLt : 0 ≤ Lt := by
-      have hpos : 0 ≤ κ * ε * W := by positivity
-      linarith only [hpos, (abs_le.mp hdiff).1, hL]
-    rw [hσ, ← sub_nonneg]
-    apply nonneg_of_mul_nonneg_right _ hprod
-    rw [hid]
-    exact mul_nonneg hρ0 hLt
 
 end Cayley
 

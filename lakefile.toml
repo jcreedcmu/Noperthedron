@@ -27,7 +27,7 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "Noperthedron"
 
-# The rational-coordinate (Cayley) proof; see Cayley/DESIGN.md.
+# The projective proof in Cayley coordinates; see Cayley/DESIGN.md.
 # Soundness of the kernel checker (`Cayley.kernel_sound`). Builds without any
 # generated data.
 [[lean_lib]]
