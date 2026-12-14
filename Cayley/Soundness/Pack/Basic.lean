@@ -12,8 +12,8 @@ public import Mathlib.Tactic.Ring
 /-!
 # Slot-packed natural numbers
 
-`packN W d n = Σ_{j < n} d j · 2^(W j)`. When every digit is below `2^W`, bitwise `and`, shifts,
-and addition and subtraction without carries act digit by digit.
+`packN W d n = Σ_{j < n} d j · 2^(W j)`. When every digit is below `2^W`, each bit can be read
+from the corresponding digit.
 -/
 
 namespace Cayley.Pack
@@ -67,68 +67,11 @@ theorem testBit_packN (hd : ∀ j < n, d j < 2 ^ W) (k : ℕ) :
         calc d n < 2 ^ W := hd n (by omega)
           _ ≤ 2 ^ (k - W * n) := Nat.pow_le_pow_right (by norm_num) (by rw [Nat.mul_succ] at hk2; omega)
 
-theorem packN_land (hd : ∀ j < n, d j < 2 ^ W) (he : ∀ j < n, e j < 2 ^ W) :
-    packN W d n &&& packN W e n = packN W (fun j => d j &&& e j) n := by
-  have hde : ∀ j < n, (d j &&& e j) < 2 ^ W := fun j hj => Nat.and_lt_two_pow _ (he j hj)
-  apply Nat.eq_of_testBit_eq
-  intro k
-  rw [Nat.testBit_land, testBit_packN hd, testBit_packN he, testBit_packN hde,
-    Nat.testBit_land]
-  cases decide (k < W * n) <;> simp
-
 theorem packN_add : packN W (fun j => d j + e j) n = packN W d n + packN W e n := by
   simp only [packN_eq_sum, add_mul, Finset.sum_add_distrib]
 
-theorem packN_sub (h : ∀ j < n, e j ≤ d j) :
-    packN W (fun j => d j - e j) n = packN W d n - packN W e n := by
-  have : packN W d n = packN W (fun j => d j - e j) n + packN W e n := by
-    rw [← packN_add]
-    simp only [packN_eq_sum]
-    exact Finset.sum_congr rfl fun j hj => by rw [Nat.sub_add_cancel (h j (Finset.mem_range.1 hj))]
-  omega
-
 theorem packN_mul_left (c : ℕ) : c * packN W d n = packN W (fun j => c * d j) n := by
   simp only [packN_eq_sum, Finset.mul_sum, mul_assoc]
-
-theorem packN_congr (h : ∀ j < n, d j = e j) : packN W d n = packN W e n := by
-  simp only [packN_eq_sum]
-  exact Finset.sum_congr rfl fun j hj => by rw [h j (Finset.mem_range.1 hj)]
-
-/-- The top bit of every slot, moved to the slot's bottom. -/
-theorem packN_signs (hW : 0 < W) (hd : ∀ j < n, d j < 2 ^ W) :
-    (packN W d n >>> (W - 1)) &&& packN W (fun _ => 1) n =
-      packN W (fun j => d j / 2 ^ (W - 1)) n := by
-  have h1 : ∀ j < n, (fun _ => 1) j < 2 ^ W := fun _ _ => Nat.one_lt_two_pow (by omega)
-  have hq : ∀ j < n, d j / 2 ^ (W - 1) < 2 ^ W := fun j hj =>
-    lt_of_le_of_lt (Nat.div_le_self _ _) (hd j hj)
-  apply Nat.eq_of_testBit_eq
-  intro k
-  rw [Nat.testBit_land, Nat.testBit_shiftRight, testBit_packN hd, testBit_packN h1,
-    testBit_packN hq, Nat.testBit_div_two_pow]
-  by_cases hk : k < W * n
-  · have hkW : k % W < W := Nat.mod_lt _ hW
-    have hqn : k / W < n := by rw [Nat.div_lt_iff_lt_mul hW, mul_comm]; exact hk
-    by_cases h0 : k % W = 0
-    · have hkk : W - 1 + k < W * n := by
-        have h1 := Nat.div_add_mod k W
-        have h2 : W * (k / W + 1) ≤ W * n := Nat.mul_le_mul_left _ hqn
-        rw [mul_add] at h2
-        omega
-      have hdiv : (W - 1 + k) / W = k / W := by
-        rw [show W - 1 + k = (W - 1) + W * (k / W) by have := Nat.div_add_mod k W; omega,
-          Nat.add_mul_div_left _ _ hW, Nat.div_eq_of_lt (by omega), zero_add]
-      have hmod : (W - 1 + k) % W = W - 1 := by
-        rw [show W - 1 + k = (W - 1) + W * (k / W) by have := Nat.div_add_mod k W; omega,
-          Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
-      simp [hk, hkk, h0, hdiv, hmod, Nat.testBit_zero]
-    · have h1 : Nat.testBit 1 (k % W) = false :=
-        Nat.testBit_lt_two_pow (Nat.one_lt_two_pow (by omega))
-      have h2 : (d (k / W)).testBit (k % W + (W - 1)) = false := by
-        apply Nat.testBit_lt_two_pow
-        calc d (k / W) < 2 ^ W := hd _ hqn
-          _ ≤ 2 ^ (k % W + (W - 1)) := Nat.pow_le_pow_right (by norm_num) (by omega)
-      simp [hk, h1, h2]
-  · simp [hk]
 
 end Cayley.Pack
 

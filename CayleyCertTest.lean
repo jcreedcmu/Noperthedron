@@ -32,6 +32,18 @@ private def outside := #[V.mk 2 0 0]
 #guard (probe 6 #[0.25, 0.1, 0, 0.5, 1.0625]).toOption.isNone
 #guard (probe 12 #[0, 0, 0, 0, 0]).toOption.isNone
 
+-- The mixed pair (0,e₁) maps e₂ to e₂ + e₃. Both diagonals and
+-- just one order of the mixed pair should be present.
+private def origin : V := ⟨0,0,0⟩
+private def ex : V := ⟨1,0,0⟩
+#guard match pairMaps 0 #[origin,ex] with
+  | some ms =>
+    let v := ms[1]!.apply ⟨0,1,0⟩
+    ms.size == 3 && v.x == 0 && v.y == 1 && v.z == 1
+  | none => false
+-- The diagonal denominators are positive, but 1 + e₁ · (-e₁) = 0.
+#guard (pairMaps 0 #[ex,ex.scale (-1)]).isNone
+
 -- A witness in each chart, with and without the viewing half-turn.
 -- Reversing the common sign must make the same corner checks fail.
 private def signedTest (b : Cayley.Checker.Box) (code : Nat) :=
@@ -40,6 +52,22 @@ private def signedTest (b : Cayley.Checker.Box) (code : Nat) :=
 #guard signedTest ⟨0,0,9,[240,384,-480,-64,255],[16,128,32,64,17]⟩ 99
 #guard signedTest ⟨1,0,5,[2,16,-20,-28,11],[2,16,4,4,1]⟩ 77
 #guard signedTest ⟨1,0,5,[15,24,-28,-8,13],[1,8,4,8,1]⟩ 54
+
+section
+open Cayley.Checker
+
+-- At r = (x,0,1/2) the xx numerator is 3/4 + x². Both endpoints
+-- pass separately, but the mixed pair contributes 3/4 - 1.
+private def lineBox (c h : Int) : Box := ⟨0,4,0,[0,0,c,0,1],[0,0,h,0,0]⟩
+private def alongX : Normal := ⟨0,1,0,0⟩
+#guard polar (polarData (lineBox (-1) 0) (2^88,0,0) false) alongX
+#guard polar (polarData (lineBox 1 0) (2^88,0,0) false) alongX
+#guard !polar (polarData (lineBox 0 1) (2^88,0,0) false) alongX
+-- A contact at zero radius has exactly zero displacement and margin.
+#guard polar (polarData {lineBox 0 1 with c := [0,0,0,0,0]} (2^88,0,0) true) alongX
+-- Even a positive value must fit the signed slot bound.
+#guard !polar (polarData (lineBox 1 0) (2^288,0,0) false) alongX
+end
 
 -- Every token kind, both signs, mixed whitespace and the exact root count.
 private def sample := "S2 S3 W4:0:0:4:-5:4:1:7:0:1:-2 D7 W1:2:3:5:-1:-1:0:8:6:7:8 "

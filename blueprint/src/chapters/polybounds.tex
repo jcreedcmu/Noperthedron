@@ -1,142 +1,97 @@
-\chapter{Lower bounds of polynomials}
+\chapter{Quadratic forms on a box}
 \label{chap:polybounds}
 
-The polynomial tests for the two supporting normals ask whether $p(t)\ge m$ throughout $[-1,1]^3$.
-Each polynomial has integer coefficients and degree at most two in each
-variable. This allows a single Bernstein transform for all the tests.
+Fix a normal and an inner point. The comparison depends only on the
+two free face coordinates and the radius $\rho$. We lift these three
+coordinates to $p=(1,r_x,r_y,r_z,\rho)$ where $r=\rho c$.
+Although the lift is nonlinear, it is affine in each variable separately.
 
-\begin{definition}
-\label{def:pe}
-\lean{Cayley.Pack.PE, Cayley.Pack.PE.ev, Cayley.Pack.PE.nrm}
+\begin{definition}[Polarization of the gap]
+\label{def:polar_gap}
+\lean{Cayley.Checker.Lift, Cayley.Checker.polarImage, Cayley.Checker.gapScore, Cayley.Polar.Form.eval, Cayley.Projective.form_real}
 \leanok
-A \emph{polynomial expression} is a term built from integer constants, the variables
-$t_0, \dots, t_2$, addition, subtraction and multiplication. It can be evaluated in any
-commutative ring. Its \emph{norm} is computed by replacing every constant by its
-absolute value, replacing subtraction by addition and evaluating at $t = (1, \dots, 1)$. It bounds the sum of the absolute
-values of the coefficients of the polynomial.
-\end{definition}
-
-The support polynomials are written once, generically in the arithmetic: the same definition,
-instantiated with integers, is the checker; instantiated with polynomial expressions it
-produces $p$; instantiated with reals it gives the geometric quantity. Maps that commute
-with the ring operations commute with the generic definitions, which relates the three
-instances.
-
-\section{The Bernstein bound}
-
-On $[-1, 1]$ a quadratic $a_0 + a_1 t + a_2 t^2$ equals
-$b_0 \beta_0(t) + b_1 \beta_1(t) + b_2 \beta_2(t)$ with
+\uses{def:charts, def:faces, lem:cayley_rodrigues}
+Let $Q=B_j\mathrm{Cay}(r)$ and $D=1+\|r\|^2$. For a tabulated
+point $\hat S$, normal $w$, outer score $q$ and error allowance $E$,
+put
 \[
-  (b_0, b_1, b_2) = (a_0 - a_1 + a_2,\ a_0 - a_2,\ a_0 + a_1 + a_2),\qquad
-  \beta_0 = \Bigl(\frac{1 - t}{2}\Bigr)^2,\ \beta_1 = \frac{1 - t^2}{2},\ \beta_2 = \Bigl(\frac{1 + t}{2}\Bigr)^2.
+ g(p)=D(w\cdot Q\hat S-q)-128E.
 \]
-The $\beta_\kappa$ are nonnegative on $[-1, 1]$ and sum to $1$.
-
-\begin{definition}
-\label{def:bernstein}
-\lean{Cayley.Pack.bT, Cayley.Checker.bern3}
-\leanok
-\uses{def:pe}
-The \emph{Bernstein coefficients} of a polynomial of degree at most $2$ in each of three
-variables are obtained by applying the transformation $(a_0, a_1, a_2) \mapsto (b_0, b_1, b_2)$
-along each variable in turn. There are $3^3 = 27$ of them.
+At contact replace $q$ by $w\cdot B_j\hat S$ and multiply the margin
+$128E$ by $2\rho$. Since $D Q$ is quadratic in $r$, homogenizing
+with the first coordinate gives $g(p)=p^T M p$ for a symmetric
+matrix $M$. The associated bilinear form is $A(p,p')=p^T M p'$.
+The checker clears positive denominators to use integer coefficients.
 \end{definition}
 
-\begin{theorem}[Bernstein bound]
-\label{thm:bern_bound}
-\lean{Cayley.Pack.bern_real, Cayley.Pack.bernGE_le}
+The two normals share a single vector calculation.
+Write $p=(\alpha,u,\rho)$ and $p'=(\beta,v,\rho')$. The polarization of $D$
+is $d=\alpha \beta+u\cdot v$. Polarizing the numerator of
+$\mathrm{Cay}(r)\hat S$ gives
+\[
+ (\alpha \beta -u\cdot v)\hat S+u(v\cdot\hat S)+v(u\cdot\hat S)
+ +(\alpha v+\beta u)\times\hat S.
+\]
+At contact subtract $d\hat S$ from this vector and replace the factor
+$2\rho$ in the margin by $\alpha \rho'+\beta \rho$. The checker applies $B_j$
+once and uses the resulting vector for both dot products.
+
+\begin{lemma}[Corner interpolation]
+\label{lem:lift_cube}
+\lean{Cayley.Polar.cube, Cayley.Polar.real_cube, Cayley.Polar.cube_nonneg}
 \leanok
-\uses{def:bernstein}
-If every Bernstein coefficient of $p$ is at least $m$, then $p(t) \ge m$ for all
-$t \in [-1,1]^3$.
+\uses{def:polar_gap}
+Every lifted point in the box is a convex combination of the eight
+lifted corners $p_0,\ldots,p_7$.
+\end{lemma}
+\begin{proof}
+\leanok
+In normalized coordinates $t\in[-1,1]$ interpolate between endpoints
+with weights $(1-t)/2$ and $(1+t)/2$. Apply this to each of the
+three variables in succession. Every component of $r$ is a product of
+$\rho$ with an affine function of the face coordinates, so the
+interpolation recovers the exact lift.
+\end{proof}
+
+\begin{lemma}[Packed corner pairs]
+\label{lem:polar_packed}
+\lean{Cayley.Checker.grid, Cayley.Checker.polarData, Cayley.Checker.polar, Cayley.Polar.packed, Cayley.Polar.vertex_bound, Cayley.Polar.eval_bound, Cayley.Pack.testBit_packN, Cayley.Polar.signs, Cayley.Polar.entries}
+\leanok
+\uses{def:polar_gap}
+If the integer test passes, $A(p_i,p_j)\ge0$ for every pair of corners.
+\end{lemma}
+\begin{proof}
+\leanok
+For a box with denominator $U=2^K$, write $v_i=2U^2p_i$ so that
+the lifted corners have integer entries. With $T=2^{288}$, bilinearity gives
+\[
+ A\left(\sum_{i=0}^7 T^i v_i,\sum_{j=0}^7 T^{8j}v_j\right)
+ =\sum_{i,j=0}^7 A(v_i,v_j)T^{i+8j}.
+\]
+Each coordinate of $v_i$ has magnitude at most $8U^2$. Substitute this
+bound for each input coordinate, take absolute values of constants, and
+replace subtraction by addition. By the triangle inequality the result
+bounds $|A(v_i,v_j)|$ for every pair. The checker requires this bound
+to be strictly less than $T/2$. Thus adding $T/2$ in each slot produces digits in $[0,T)$
+without carries. The top bit of a digit is set precisely when its original
+entry was nonnegative. A single mask checks all 64 bits.
+\end{proof}
+
+\begin{theorem}[Copositivity certificate]
+\label{thm:polar_bound}
+\lean{Cayley.Polar.diagonal, Cayley.Projective.gap_bound}
+\leanok
+\uses{lem:lift_cube, lem:polar_packed}
+A passing test implies $g(p)\ge0$ throughout the box.
 \end{theorem}
 \begin{proof}
 \leanok
-$p(t) = \sum_\kappa b_\kappa \prod_i \beta_{\kappa_i}(t_i)$, a convex combination of the
-Bernstein coefficients.
-\end{proof}
-
-\section{Kronecker packing}
-
-The kernel evaluates arithmetic on natural numbers with GMP, but each step of a
-recursive function is comparatively expensive. The checker therefore represents a
-polynomial by a single large integer.
-
-\begin{definition}
-\label{def:layout}
-\lean{Cayley.Pack.Layout, Cayley.Pack.Layout.idx, Cayley.Pack.kron}
-\leanok
-\uses{def:pe}
-A \emph{layout} assigns to every exponent vector $m$ with $m_i < r_i$ the slot
-$\mathrm{idx}(m) = \sum_i m_i s_i$, where $s_i = \prod_{i' < i} r_{i'}$. For a slot width
-$W$, the \emph{Kronecker point} is $t_i = 2^{W s_i}$.
-\end{definition}
-
-\begin{lemma}
-\label{lem:kronecker}
-\lean{Cayley.Pack.Layout.ev_kron, Cayley.Pack.digit_lt}
-\leanok
-\uses{def:layout}
-If the exponents of $p$ fit the layout, then $p$ evaluated at the Kronecker point is
-$\sum_j c_j 2^{W j}$, where $c_j$ is the coefficient in slot $j$. If moreover
-$|c_j| < 2^{W-1}$ for all $j$, then adding $2^{W-1}$ to every slot gives a natural number
-whose $j$-th base-$2^W$ digit is $c_j + 2^{W-1}$.
-\end{lemma}
-\begin{proof}
-\leanok
-Evaluation at the Kronecker point is a ring homomorphism, and the mixed-radix indexing
-is injective on the exponents that fit.
-\end{proof}
-
-Since evaluation is a ring homomorphism, the checker computes $p$ at the Kronecker
-point with a handful of big-integer additions and multiplications. Every coefficient
-is then available as a digit. The high bit of an offset digit records whether
-the coefficient is nonnegative. Masks select groups of digits.
-
-\begin{lemma}
-\label{lem:packed_bounds}
-\lean{Cayley.Pack.bern3_pv, Cayley.Pack.bernGE_spec}
-\leanok
-\uses{lem:kronecker, def:bernstein}
-If $27\|p\|+2^{278}\le 2^{287}$ and $|m|<2^{278}$, the packed transform
-returns the packed Bernstein coefficients. A Bernstein test that passes therefore
-certifies that every Bernstein coefficient is at least $m$.
-\end{lemma}
-\begin{proof}
-\leanok
-\uses{lem:packN}
-Digit-by-digit arithmetic on packed numbers (Lemma~\ref{lem:packN}). The Bernstein
-transform along variable $i$ separates the slots by their digit $i$ with masks, shifts
-them to a common position, and recombines them.
-\end{proof}
-
-\begin{lemma}
-\label{lem:packN}
-\lean{Cayley.Pack.packN, Cayley.Pack.packN_land, Cayley.Pack.packN_add, Cayley.Pack.packN_sub, Cayley.Pack.packN_signs}
-\leanok
-Let $\mathrm{pack}(d) = \sum_{j < n} d_j 2^{W j}$ with every digit $d_j < 2^W$. Bitwise
-\emph{and}, digit-wise sums and differences (when no digit over- or underflows), the
-extraction of the top bit of every digit all act digit by digit.
-\end{lemma}
-\begin{proof}
-\leanok
-Induction on $n$.
-\end{proof}
-
-The checker uses $W=288$ and $r_i=3$ in each coordinate. This gives
-$3^3=27$ slots for the three rotation variables.
-
-\begin{lemma}[Norm guard]
-\label{lem:norm_guard}
-\lean{Cayley.bern_room, Cayley.Projective.polynomial_norm}
-\leanok
-\uses{def:pe}
-The integer norm computation gives the expression norm. A norm below
-$2^{278}$ leaves enough room for the Bernstein transform and threshold.
-\end{lemma}
-\begin{proof}
-\leanok
-The norm operations commute with the generic polynomial formulas.
-Each transformed coefficient sums at most 27 signed coefficients. Thus
-$27\|p\|+2^{278}\le28\cdot 2^{278}<2^{287}$.
+Write $p=\sum_i\lambda_i p_i$ by Lemma~\ref{lem:lift_cube}. Then
+\[
+ g(p)=\sum_{i,j}\lambda_i\lambda_j A(p_i,p_j)\ge0.
+\]
+In fact the matrix of corner pairs is copositive, meaning that its
+quadratic form is nonnegative for all nonnegative weights. Entrywise
+nonnegativity suffices here. This stronger condition can reject some
+nonnegative quadratics, but every witness in the certificate passes.
 \end{proof}

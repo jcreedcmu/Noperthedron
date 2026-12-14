@@ -55,7 +55,7 @@ of the screen, so a positive combination lies in the screen and preserves
 the inequalities. Its positive score guarantees a nonzero direction.
 This gives a separating line that can turn as the view changes.
 The [design notes](Cayley/DESIGN.md) derive the formula and explain how
-factoring out the radial coordinate handles contact at exact alignment.
+the error bound scales with the radius near exact alignment.
 
 1. **Reduce the geometry.** [Shadow.lean](Cayley/Soundness/Reduction/Shadow.lean)
    uses central symmetry to eliminate the translation.
@@ -65,14 +65,21 @@ factoring out the radial coordinate handles contact at exact alignment.
    [Bridge.lean](Cayley/Soundness/Bridge.lean) covers each chart with six boxes,
    one for each face of a cube of directions.
 2. **Find a certificate.** [CayleySearch.lean](CayleySearch.lean) uses floating-point
-   arithmetic to search for a tree of subdivisions. Each leaf gives either a reason
-   the box lies outside the reduced domain or two normals showing that an inner
-   point cannot project strictly inside the outer shadow. That point can be a
-   vertex or a point on a segment between two vertices.
+   arithmetic to search for a tree of subdivisions. It uses the same polarized
+   rotation formula as the checker to find candidate normals.
+   Each leaf gives either a reason the box lies outside the reduced domain
+   or two normals showing that an inner point cannot project strictly inside
+   the outer shadow. That point can be a vertex or a point on a segment
+   between two vertices.
 3. **Check the certificate.** The [checker](Cayley/Checker/) uses exact integer
    arithmetic and imports no Mathlib modules.
-   [Leaf.lean](Cayley/Checker/Leaf.lean) checks separation using the 27 quadratic Bernstein
-   coefficients in the three rotation variables. [Orbit.lean](Cayley/Checker/Orbit.lean)
+   [Leaf.lean](Cayley/Checker/Leaf.lean) writes each support gap as a
+   quadratic form in the rotation coordinates and the radius. It checks the
+   corresponding bilinear form on pairs of the eight lifted corners.
+   Both normals share the same rotation calculation. Each lifted pose is
+   a convex combination of those corners, so the pairwise
+   inequalities imply separation throughout the box.
+   [Orbit.lean](Cayley/Checker/Orbit.lean)
    checks a competing symmetry at the 32 corners of a five-dimensional box.
    [Tree.lean](Cayley/Checker/Tree.lean) defines what it means for a box to have an
    accepted tree. [Prove.lean](CayleyKernel/Prove.lean) asks the kernel to check
@@ -80,7 +87,7 @@ factoring out the radial coordinate handles contact at exact alignment.
    `certified_split`.
 4. **Connect the checks to the geometry.** The [soundness proof](Cayley/Soundness/)
    bounds the errors in the [integer tables](Cayley/Soundness/Tables/), verifies
-   the [packed polynomial bounds](Cayley/Soundness/Pack/) and proves that
+   the [packed pairwise checks](Cayley/Soundness/Leaf/Polar.lean) and proves that
    [each leaf test](Cayley/Soundness/Leaf/) rules out a Rupert pose.
    [`Cayley.kernel_sound`](Cayley/Soundness/Main.lean) applies this result to
    the 12 root boxes.
@@ -122,11 +129,11 @@ The final module prints the axioms of the theorem.
 
 ### Build performance
 
-A clean `lake build` took **1 min 52 s** on a 16-core machine with Lean 4.36.0
+A clean `lake build` took **1 min 56 s** on a 16-core machine with Lean 4.36.0
 and the default 16 threads. The run started with an empty project build
 directory and reused compiled dependencies. It included compiling the search,
 finding witnesses, proving soundness and kernel-checking all 12 roots.
-Peak memory was **3.20 GiB**, measured by sampling the sum of Linux
+Peak memory was **3.41 GiB**, measured by sampling the sum of Linux
 proportional set sizes across build processes every three seconds.
 
 ### Build options

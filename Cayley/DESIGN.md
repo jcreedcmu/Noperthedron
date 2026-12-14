@@ -81,8 +81,8 @@ may vary with the view. Only the two signs depend on the viewing coordinates.
 values. [Scores.lean](Soundness/Leaf/Scores.lean) compares each normal with all 90 outer
 vertices in one packed integer test. [Gap.lean](Soundness/Leaf/Gap.lean) proves the support
 inequalities, including the special case where $QS$ meets its matching
-vertex at zero radius. There the test uses the displacement after removing
-the radial factor, so the proof never divides by a possibly zero radius.
+vertex at zero radius. There the displacement and its error bound both
+vanish, and the proof never divides by the radius.
 
 ## Support and contact
 
@@ -105,8 +105,50 @@ normal, allowing for rounding. For this vertex the comparison factors as
 
 $$D(QS-B_jS)=2\rho B_j\big(c\times S+\rho c\times(c\times S)\big).$$
 
-The checker bounds the score of the bracket after applying $B_j$.
-Multiplying back by $2\rho\ge 0$ proves the desired non-strict inequality.
+The coordinate error inside the bracket is at most $10\varepsilon$.
+Applying $B_j$ increases this bound to $20\varepsilon$. Thus multiplying
+the ordinary margin by $2\rho$ covers the error in this comparison,
+including at zero radius.
+
+## Copositivity on the lifted corners
+
+After clearing $D$, both comparisons are quadratic in $p=(1,r,\rho)$.
+Write the gap minus the margin as $p^T M p$ with $M$ symmetric.
+Each component of $p$ is affine separately in the two face coordinates
+and in $\rho$. Interpolating in each variable gives $p=\sum_i\lambda_i p_i$,
+where $p_i$ are the eight corner lifts and the weights are nonnegative.
+Consequently
+
+$$p^T M p=\sum_{i,j}\lambda_i\lambda_j p_i^T M p_j.$$
+
+The matrix of corner pairs is copositive if this sum is nonnegative
+for every nonnegative vector of weights. The checker uses a sufficient
+condition that works on all the witness leaves here. It verifies that
+every entry is nonnegative. Testing only the diagonal would miss the
+cross terms.
+
+The two normals use the same rotated point. To share that calculation,
+[Leaf.lean](Checker/Leaf.lean) polarizes the vector $DQS$ before
+taking either dot product. For $p=(\alpha,u,\rho)$ and $p'=(\beta,v,\rho')$
+the polarized denominator is $d=\alpha \beta+u\cdot v$. The polarized numerator
+before applying $B_j$ is
+
+$$ (\alpha \beta -u\cdot v)S+u(v\cdot S)+v(u\cdot S)+(\alpha v+\beta u)\times S. $$
+
+At contact subtract $dS$ before applying $B_j$ and scale the margin by
+$\alpha \rho'+\beta \rho$. Thus each normal needs just a dot product and the
+corresponding score and margin terms.
+
+[Polar.lean](Soundness/Leaf/Polar.lean) uses the same interpolation with
+integer weights to check all 64 ordered pairs in one evaluation. With
+$T=2^{288}$, evaluate the form on $\sum_i T^i p_i$ and $\sum_j T^{8j}p_j$
+after clearing the common corner denominators. Entry $(i,j)$ occurs at
+position $i+8j$. To bound the magnitude of every entry, evaluate the
+same formula on absolute bounds, replacing subtraction with addition.
+If this gives a bound below $T/2$, adding $T/2$ in every slot lets the
+checker read all the sign bits at once.
+[Bounds.lean](Soundness/Leaf/Bounds.lean) proves that the resulting
+inequality is the required score comparison.
 
 ## Check a competing symmetry
 
@@ -132,14 +174,25 @@ It checks positivity before squaring to remove the norm.
 
 ## Search and checking
 
-For a separation witness only the three rotation coordinates enter the
-support polynomial. Each has degree at most two. Its 27 quadratic Bernstein
-coefficients fit in a single integer with 288 bits per slot.
+[CayleySearch.lean](../CayleySearch.lean) evaluates the same polarized
+numerator in floating point on the three basis vectors. For each unordered
+pair of corners, including equal corners, this gives a matrix $N$ and
+a polarized denominator $d$. If any $d\le 0$, the search subdivides the
+box. Otherwise, for a candidate inner point $S$ and an outer vertex $T$,
+the constraint on the normal $w$ is simply
 
-[CayleySearch.lean](../CayleySearch.lean) searches in floating point.
-For each candidate $S$ it clips a polygon in a plane of possible normals,
-using a violated inequality as the next cut. It tries vertices first and
-then points on segments between nearby projected vertices.
+$$w\cdot\left(\frac{NS}{d}-T\right)\ge 0.$$
+
+The search clips a polygon in a plane of possible normals, using a
+violated inequality as the next cut. It tries vertices first and then
+points on segments between nearby projected vertices.
+
+There are at most 36 pairs. When a box meets $\rho=0$, four corners
+coincide, leaving five distinct lifts and 15 pairs. For a matched vertex,
+pairing the zero-radius lift with itself gives equality for every normal.
+The search skips that pair when looking for a strict margin. The integer
+checker tests every ordered pair with the required rounding allowance.
+
 [Leaf.lean](Checker/Leaf.lean) checks the resulting
 integer witnesses. [Prove.lean](../CayleyKernel/Prove.lean) submits
 subtrees of at most 16 leaves to the kernel by reflexivity and joins their

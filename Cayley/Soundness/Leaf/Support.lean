@@ -23,7 +23,7 @@ noncomputable def vec (a : Normal) : V := ![a.x,a.y,a.z]
 def SupportSound : Prop :=
   ∀ b : Box, Inv b → ∀ i j k : ℕ, i < 90 → j < 90 → k ≤ 8 →
     ∀ (a : Normal) (pos : Bool),
-    checkNormal b (point i j k) (contact b i k) a pos = true →
+    checkNormal b (polarData b (point i j k) (contact b i k).isSome) (contact b i k) a pos = true →
     ∀ X ∈ b.pts, PointOK b.chart b.face X →
     let y := Qm b.chart (rOf b.face X) *ᵥ (innerPt i j k).ofLp
     0 < vec a ⬝ᵥ y ∧ ∀ T : VertexIndex, vec a ⬝ᵥ (exactVertex T).ofLp ≤ vec a ⬝ᵥ y
@@ -37,9 +37,9 @@ theorem gap_of_support (h : SupportSound) : GapSound := by
   obtain ⟨pd,gd⟩ := hs d false hd X hx hp
   refine ⟨innerPt i j k, innerPt_mem hk, vec a, vec d, ?_, ?_, pa, pd, ga, gd⟩
   · simp only [checkNormal, Bool.and_eq_true, ite_true] at ha
-    exact viewOK_sound hx hp.u.1 a.x a.y a.z ha.1.1.1.1
+    exact viewOK_sound hx hp.u.1 a.x a.y a.z ha.1.1.1
   · simp only [checkNormal, Bool.and_eq_true, Bool.false_eq_true, ite_false] at hd
-    have neg := viewOK_sound hx hp.u.1 (-d.x) (-d.y) (-d.z) hd.1.1.1.1
+    have neg := viewOK_sound hx hp.u.1 (-d.x) (-d.y) (-d.z) hd.1.1.1
     have eq : ![((-d.x : ℤ):ℝ),(-d.y:ℤ),(-d.z:ℤ)] = -vec d := by
       ext l
       fin_cases l <;> simp [vec]

@@ -5,132 +5,17 @@ public import Cayley.Checker.Data
 @[expose] public section
 
 /-!
-# Kronecker-packed kernel checker
+# Separation by a quadratic form
 
-A polynomial in `t₀, t₁, t₂` with every exponent `≤ 2` is stored as the integer obtained by
-evaluating it at `tᵢ = 2^(W·3ⁱ)`. This is a ring homomorphism, so polynomial arithmetic is a
-handful of big-integer operations.
+The gap after clearing the Cayley denominator is quadratic in (1,r,ρ).
+Test its symmetric bilinear form on all pairs of lifted box corners.
 -/
 
 namespace Cayley.Checker
 
-/-- Slot width in bits. -/
-def PW : Nat := 288
-
-/-- `2^PW - 1`. -/
-def pM : Nat := 2 ^ PW - 1
-
-/-- The variable `tᵢ` of layout `L3`. -/
-def pX (i : Nat) : Int := ((2 ^ (PW * 3 ^ i) : Nat) : Int)
-
-/-- Geometric sum for the three coefficients along one axis. -/
-def geo3 (y : Nat) : Nat := Nat.add (Nat.add 1 y) (Nat.mul y y)
-
-/-- One in each of the 27 slots. -/
-def onesL3 : Nat :=
-  Nat.mul (Nat.mul (geo3 (pX 0).toNat) (geo3 (pX 1).toNat)) (geo3 (pX 2).toNat)
-
-/-! ### Bernstein coefficients (layout `L3`)
-
-On `[-1,1]` the quadratic Bernstein coefficients of `a₀ + a₁t + a₂t²` are
-`(a₀ − a₁ + a₂, a₀ − a₂, a₀ + a₁ + a₂)`; `baxis i` applies this along variable `i` to every
-slot, and a polynomial is at least its least Bernstein coefficient. The transform works on the
-offset encoding (every slot holds `coeff + 2^(PW-1)`) in `Nat` arithmetic only, which the
-kernel evaluates much faster than `Int`. -/
-
-/-- Slot indicator of the slots whose digit `i` is `0`. -/
-def zL3 (i : Nat) : Nat := Nat.div onesL3 (geo3 (pX i).toNat)
-
-/-- The Bernstein transform along variable `i` of an offset-encoded packed polynomial. -/
-def baxis (i : Nat) (N : Nat) : Nat :=
-  let z := zL3 i
-  let sh := Nat.mul PW (3 ^ i)
-  let sh2 := Nat.add sh sh
-  let off : Nat := Nat.mul (2 ^ (PW - 1)) z
-  let mz : Nat := Nat.mul pM z
-  let n0 := Nat.land N mz
-  let n1 := Nat.shiftRight (Nat.land N (Nat.shiftLeft mz sh)) sh
-  let n2 := Nat.shiftRight (Nat.land N (Nat.shiftLeft mz sh2)) sh2
-  Nat.add (Nat.add (Nat.sub (Nat.add n0 n2) n1) (Nat.shiftLeft (Nat.sub (Nat.add n0 off) n2) sh))
-    (Nat.shiftLeft (Nat.sub (Nat.add (Nat.add n0 n1) n2) (Nat.add off off)) sh2)
-
-/-- The Bernstein coefficients of an offset-encoded packed polynomial. -/
-def bern3 (N : Nat) : Nat := baxis 2 (baxis 1 (baxis 0 N))
-
-/-- Every Bernstein coefficient of the packed polynomial `P` is at least `m`. -/
-def bernGE (P m : Int) : Bool :=
-  let N : Nat := bern3 (Int.toNat (Int.add P (Nat.mul (2 ^ (PW - 1)) onesL3 : Nat)))
-  let N' : Nat := Int.toNat (Int.sub (N : Int) (Int.mul (onesL3 : Int) m))
-  Nat.blt m.natAbs (2 ^ 278) && Nat.beq (Nat.land (Nat.shiftRight N' (PW - 1)) onesL3) onesL3
-
-/-- Relative rotation numerator, scaled denominator and divided displacement. -/
-structure GData (R : Type) where
-  b0 : R
-  b1 : R
-  b2 : R
-  kd : R
-  l0 : R
-  l1 : R
-  l2 : R
-
-/-- `M_j v`; the chart at the identity needs no arithmetic. -/
-def gChart {R : Type} (mul : R → R → R) (c : Int → R) (add : R → R → R) (chart : Nat)
-    (y0 y1 y2 : R) : R × R × R :=
-  match chart with
-  | 0 => (y0, y1, y2)
-  | _ =>
-    let (m00, m01, m02, m10, m11, m12, m20, m21, m22) := chartMI 1
-    (add (add (mul (c m00) y0) (mul (c m01) y1)) (mul (c m02) y2),
-     add (add (mul (c m10) y0) (mul (c m11) y1)) (mul (c m12) y2),
-     add (add (mul (c m20) y0) (mul (c m21) y1)) (mul (c m22) y2))
-
 /-- The blow-up direction on cube face `face`, with sign entry `sg`. -/
 def gFace {R : Type} (face : Nat) (sg s0 s1 : R) : R × R × R :=
   if face / 2 = 0 then (sg, s0, s1) else if face / 2 = 1 then (s1, sg, s0) else (s0, s1, sg)
-
-/-- The gap-leaf polynomials, generic in the arithmetic (`x i` is the variable `tᵢ`), with the
-box data (scale `U`, centres `cc`, radii `hh`) and the inner point as inputs. -/
-def gapCore {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 3 → R)
-    (chart face : Nat) (U : R) (cc hh : Nat → R) (sx sy sz : R) : GData R :=
-  let U2 := mul (c 2) (mul U U)
-  let κ := c (chartKI chart)
-  let sg : R := if face % 2 = 0 then U else sub (c 0) U
-  let s0 := add (cc 2) (mul (hh 2) (x 0))
-  let s1 := add (cc 3) (mul (hh 3) (x 1))
-  let (cx, cy, cz) : R × R × R := gFace face sg s0 s1
-  let cx := mul (c 2) cx
-  let cy := mul (c 2) cy
-  let ρ := add (cc 4) (mul (hh 4) (x 2))
-  let ρ2 := mul ρ ρ
-  let c2 := add (add (mul cx cx) (mul cy cy)) (mul cz cz)
-  let cS := add (add (mul sx cx) (mul sy cy)) (mul sz cz)
-  let x0 := sub (mul sz cy) (mul sy cz)
-  let x1 := sub (mul sx cz) (mul sz cx)
-  let x2 := sub (mul sy cx) (mul sx cy)
-  let U4 := mul U2 U2
-  -- N(ρc)S = S (2U²)² + (2 c(c·S) − |c|² S) ρ² + 4U² (c×S) ρ
-  let nk (s cc xx : R) : R :=
-    add (add (mul s U4) (mul (sub (mul (mul (c 2) cc) cS) (mul s c2)) ρ2))
-      (mul (mul (mul (c 2) U2) xx) ρ)
-  let (b0, b1, b2) := gChart mul c add chart (nk sx cx x0) (nk sy cy x1) (nk sz cz x2)
-  let d := add U4 (mul c2 ρ2)
-  -- paired inner vector 2U² (c×S) + ρ c×(c×S), over 4U³
-  let k0 := sub (mul cy x2) (mul cz x1)
-  let k1 := sub (mul cz x0) (mul cx x2)
-  let k2 := sub (mul cx x1) (mul cy x0)
-  let (l0, l1, l2) := gChart mul c add chart (add (mul U2 x0) (mul k0 ρ))
-    (add (mul U2 x1) (mul k1 ρ)) (add (mul U2 x2) (mul k2 ρ))
-  { b0, b1, b2, kd := mul κ d, l0, l1, l2 }
-
-/-- The gap polynomials for one inner point. -/
-def gapGen {R : Type} (add sub mul : R → R → R) (c : Int → R) (x : Fin 3 → R)
-    (b : Box) (S : Int × Int × Int) : GData R :=
-  gapCore add sub mul c x b.chart b.face (c (p2 b.K)) (fun i => c (b.c.getD i 0))
-    (fun i => c (b.h.getD i 0)) (c S.1) (c S.2.1) (c S.2.2)
-
-/-- The gap-leaf data in packed integers. -/
-def pGapData (b : Box) (S : Int × Int × Int) : GData Int :=
-  gapGen Int.add Int.sub Int.mul (fun z => z) (fun i => pX i.val) b S
 
 /-- Vertex `s`, read from the packed tables (cheaper in the kernel than indexing `vtxI`). -/
 def vS (s : Nat) : Int × Int × Int :=
@@ -183,29 +68,90 @@ def supports (a : Normal) (pair : Bool) : Bool :=
     decide (0 ≤ C) && decide (C + 2 * p2 90 * n < p2 320) &&
     Nat.beq (Nat.lor mask exempt) signT
 
-/-- At contact bound the divided displacement. Everywhere else bound the
-difference from the best stored outer score. -/
-def form {R : Type} (add sub mul : R → R → R) (c : Int → R)
-    (g : GData R) (a : Normal) (pair : Bool) : R :=
-  let dot (x y z : R) := add (add (mul (c a.x) x) (mul (c a.y) y)) (mul (c a.z) z)
-  if pair then dot g.l0 g.l1 g.l2 else sub (dot g.b0 g.b1 g.b2) (mul (c a.score) g.kd)
+/-- Homogeneous Cayley coordinates and the radius, with a common scale. -/
+structure Lift (R : Type) where
+  w : R
+  x : R
+  y : R
+  z : R
+  r : R
 
-/-- Scale of the relative numerator. -/
-def numSc (b : Box) : Int :=
-  4 * (p2 b.K * p2 b.K * (p2 b.K * p2 b.K))
+/-- The direction and radial factors have separate homogeneous scales. -/
+def liftFace {R : Type} [Mul R] [Add R] [Neg R] (f : Nat) (d x y u r : R) : Lift R :=
+  let (a,b,c) := gFace f (if f % 2 = 0 then d else -d) x y
+  ⟨(d+d)*u,(a+a)*r,(b+b)*r,c*r,(d+d)*r⟩
 
-def scale (b : Box) (pair : Bool) : Int := if pair then 4 * p2 (3*b.K) else numSc b
+def axis (b : Box) (i : Nat) (t : Int) :=
+  let x := b.c.getD i 0
+  let h := b.h.getD i 0
+  (x-h) + t*(x+h)
 
-def margin (b : Box) (a : Normal) (pair : Bool) : Int :=
-  128 * a.err * chartKI b.chart * scale b pair
+/-- The sum of the eight lifts with weights 1,t,...,t⁷. Each axis
+contributes one binary digit of the corner index. -/
+def grid (b : Box) (t : Int) : Lift Int :=
+  let U := p2 b.K
+  let s := t*t
+  let r := s*s
+  liftFace b.face (U*((1+t)*(1+s))) (axis b 2 t * (1+s)) (axis b 3 s * (1+t))
+    (U*(1+r)) (axis b 4 r)
 
-def checkNormal (b : Box) (S : Int × Int × Int) (pair : Option Nat) (a : Normal) (pos : Bool) : Bool :=
-  let n := gapGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b S
-  let g := pGapData b S
+def PW : Nat := 288
+
+def ones64 : Nat := Nat.div (2^(PW*64)-1) (2^PW-1)
+
+/-- Polarize the Cayley numerator once for both normals. At contact, subtract
+the aligned point times the denominator before applying the chart. -/
+@[inline] def polarImage {R : Type} [Mul R] [Add R] [OfNat R 0] (sub : R → R → R) (c : Int → R)
+    (j : Nat) (S : Int × Int × Int) (pair : Bool) (p q : Lift R) : Lift R :=
+  let x := c S.1
+  let y := c S.2.1
+  let z := c S.2.2
+  let h := p.w*q.w
+  let v := p.x*q.x + p.y*q.y + p.z*q.z
+  let d := h + v
+  let l := if pair then sub (sub h v) d else sub h v
+  let f := p.x*x + p.y*y + p.z*z
+  let g := q.x*x + q.y*y + q.z*z
+  let a := p.w*q.x + q.w*p.x
+  let b := p.w*q.y + q.w*p.y
+  let e := p.w*q.z + q.w*p.z
+  let X := l*x + p.x*g + q.x*f + sub (b*z) (e*y)
+  let Y := l*y + p.y*g + q.y*f + sub (e*x) (a*z)
+  let Z := l*z + p.z*g + q.z*f + sub (a*y) (b*x)
+  let k := c (chartKI j)
+  let D := if pair then 0 else k*d
+  let E := c 128*k*(if pair then p.w*q.r + q.w*p.r else h)
+  if j = 0 then ⟨D,X,Y,Z,E⟩ else
+  let (u,v,_,_,w,_,_,_,t) := chartMI 1
+  ⟨D,c u*X + c v*Y,c v*X + c w*Y,c t*Z,E⟩
+
+def gapScore {R : Type} [Mul R] [Add R] (sub : R → R → R) (c : Int → R)
+    (a : Normal) (g : Lift R) : R :=
+  sub (sub (c a.x*g.x + c a.y*g.y + c a.z*g.z) (c a.score*g.w)) (c a.err*g.r)
+
+/-- Shared between the two normals. The first lift bounds each coordinate
+in each slot. The second packs the 64 ordered pairs of lifted corners. -/
+structure PolarData where
+  bound : Lift Nat
+  value : Lift Int
+
+def polarData (b : Box) (S : Int × Int × Int) (pair : Bool) : PolarData :=
+  let L := 8 * 2^(2*b.K)
+  let e : Lift Nat := ⟨L,L,L,L,L⟩
+  ⟨polarImage Nat.add Int.natAbs b.chart S pair e e,
+   polarImage Int.sub id b.chart S pair (grid b (p2 PW)) (grid b (p2 (8*PW)))⟩
+
+/-- Bound the slots using absolute values, then read all signs at once. -/
+def polar (g : PolarData) (a : Normal) : Bool :=
+  let size := gapScore Nat.add Int.natAbs a g.bound
+  let z := gapScore Int.sub id a g.value
+  let digits := (z + (Nat.shiftLeft ones64 (PW-1) : Nat)).toNat
+  Nat.blt size (2^(PW-1)) &&
+    Nat.beq (Nat.land (Nat.shiftRight digits (PW-1)) ones64) ones64
+
+def checkNormal (b : Box) (g : PolarData) (pair : Option Nat) (a : Normal) (pos : Bool) : Bool :=
   (if pos then viewOK b a.x a.y a.z else viewOK b (-a.x) (-a.y) (-a.z)) &&
-    (pair.isNone || pair == some a.top) && supports a pair.isSome &&
-    Nat.blt (form Nat.add Nat.add Nat.mul Int.natAbs n a pair.isSome) (2 ^ 278) &&
-    bernGE (form Int.add Int.sub Int.mul id g a pair.isSome) (margin b a pair.isSome)
+    (pair.isNone || pair == some a.top) && supports a pair.isSome && polar g a
 
 def point (i j k : Nat) := if k = 0 then vS i else blendS i j k
 
@@ -213,9 +159,10 @@ def contact (b : Box) (i k : Nat) : Option Nat :=
   if k = 0 && b.c.getD 4 0 == b.h.getD 4 0 then pairOf b.chart i else none
 
 def gap (b : Box) (i j k : Nat) (a d : Normal) : Bool :=
+  let pair := contact b i k
+  let g := polarData b (point i j k) pair.isSome
   Nat.blt i 90 && Nat.blt j 90 && Nat.ble k 8 &&
-    checkNormal b (point i j k) (contact b i k) a true &&
-    checkNormal b (point i j k) (contact b i k) d false
+    checkNormal b g pair a true && checkNormal b g pair d false
 
 end Cayley.Checker
 

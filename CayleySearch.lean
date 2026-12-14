@@ -38,54 +38,58 @@ def M.scale (m : M) (s : Float) : M := ⟨m.x.scale s, m.y.scale s, m.z.scale s�
 def verts : Array V := vtxI.toArray.map fun (x, y, z) =>
   ⟨x.toFloat.scaleB (-80), y.toFloat.scaleB (-80), z.toFloat.scaleB (-80)⟩
 
-def matrix (m : Int × Int × Int × Int × Int × Int × Int × Int × Int) (den : Int) : M :=
-  let (a, b, c, d, e, f, g, h, i) := m
-  let r (x y z : Int) : V := ⟨x.toFloat, y.toFloat, z.toFloat⟩
-  (M.mk (r a b c) (r d e f) (r g h i)).scale (1 / den.toFloat)
-
-def charts := (Array.range 2).map fun j => matrix (chartMI j) (chartKI j)
-/-- Values of x and x² at a quadratic Bernstein control. For an interval
-[l, h], the three controls of x² are l², lh, h². At the centre we also
-need ordinary evaluation, denoted by index 3. -/
 structure Axis where
   c : Float
   h : Float
 deriving Inhabited
 
-structure Coord where
-  v : Float
-  sq : Float
-
-def Axis.atIndex (a : Axis) (i : Nat) : Coord :=
-  if i == 1 then ⟨a.c, a.c*a.c - a.h*a.h⟩ else
-  let x := if i == 0 then a.c - a.h else if i == 2 then a.c + a.h else a.c
-  ⟨x, x*x⟩
+@[inline] def Axis.endpoint (a : Axis) (bit : Nat) : Float :=
+  if bit % 2 == 0 then a.c - a.h else a.c + a.h
 
 def axes (b : Box) : Array Axis :=
   let u := 1 / (p2 b.K).toFloat
   (Array.range 5).map fun i => ⟨(b.c.getD i 0).toFloat*u, (b.h.getD i 0).toFloat*u⟩
 
-/-- A control of the relative rotation numerator and denominator. In a
-blown-up chart, use the same ρ² control in every quadratic term. -/
-def relative (b : Box) (a : Array Axis) (i j k : Nat) : M × Float :=
-  let p := a[2]!.atIndex i
-  let q := a[3]!.atIndex j
-  let r := a[4]!.atIndex k
-  let s : Coord := ⟨if b.face % 2 == 0 then 1 else -1, 1⟩
-  let (x, y, z) := gFace b.face s p q
-  let z : Coord := ⟨z.v/2,z.sq/4⟩
-  let t := r
-  let xx := x.sq*t.sq
-  let yy := y.sq*t.sq
-  let zz := z.sq*t.sq
-  let xy := x.v*y.v*t.sq
-  let yz := y.v*z.v*t.sq
-  let xz := x.v*z.v*t.sq
-  let n : M :=
-    ⟨⟨1+xx-yy-zz, 2*(xy-z.v*t.v), 2*(xz+y.v*t.v)⟩,
-     ⟨2*(xy+z.v*t.v), 1+yy-xx-zz, 2*(yz-x.v*t.v)⟩,
-     ⟨2*(xz-y.v*t.v), 2*(yz+x.v*t.v), 1+zz-xx-yy⟩⟩
-  (charts[b.chart]!.mul n, 1+xx+yy+zz)
+def rotation (face : Nat) (s t ρ : Float) : V :=
+  let (x,y,z) := gFace face (if face%2 == 0 then 1 else -1) s t
+  ⟨x*ρ,y*ρ,z*ρ/2⟩
+
+def corner (face : Nat) (a : Array Axis) (i : Nat) : V :=
+  rotation face (a[2]!.endpoint i) (a[3]!.endpoint (i/2)) (a[4]!.endpoint (i/4))
+
+/-- The radius field contributes only to the checker's rounding margin. -/
+@[inline] def column (chart : Nat) (u v : V) (s : Int × Int × Int) : Lift Float :=
+  polarImage (· - ·) Int.toFloat chart s false ⟨1,u.x,u.y,u.z,0⟩ ⟨1,v.x,v.y,v.z,0⟩
+
+/-- Evaluate the checker's polarized map on the three basis vectors.
+On the diagonal this gives the ordinary rotation after division by d. -/
+@[inline] def polarMatrix (chart : Nat) (u v : V) : M × Float :=
+  let x := column chart u v (1,0,0)
+  let y := column chart u v (0,1,0)
+  let z := column chart u v (0,0,1)
+  (⟨⟨x.x,y.x,z.x⟩, ⟨x.y,y.y,z.y⟩, ⟨x.z,y.z,z.z⟩⟩, x.w)
+
+/-- Evaluate the fixed chart once at the identity. This avoids converting
+its large integer coefficients for every pair of corners. -/
+def charts := (Array.range 2).map fun j =>
+  let (m,d) := polarMatrix j ⟨0,0,0⟩ ⟨0,0,0⟩
+  m.scale (1/d)
+
+def relative (chart : Nat) (u v : V) : M × Float :=
+  let (m,d) := polarMatrix 0 u v
+  (if chart == 0 then m else charts[chart]!.mul m, d)
+
+/-- A positive denominator turns each pair constraint into a support
+comparison. If a denominator is nonpositive, leave this box for subdivision.
+The four corners at zero radius all represent the same point. -/
+def pairMaps (chart : Nat) (corners : Array V) : Option (Array M) := do
+  let mut ms := #[]
+  for i in [:corners.size] do
+    for j in [:i+1] do
+      let (m,d) := relative chart corners[i]! corners[j]!
+      guard (d > 0)
+      ms := ms.push (m.scale (1/d))
+  return ms
 
 /-- Upper or lower convex chain in the projection. -/
 def chain (points : Array V) : Array V := Id.run do
@@ -115,19 +119,13 @@ def tests := (Array.range 30).map fun i =>
   let k := i/2
   (base (i%2 == 1)).prod ⟨(cosM k).toFloat.scaleB (-80),0,0,-(sinM k).toFloat.scaleB (-80)⟩
 
-def exclusion (b : Box) (a : Array Axis) : Option Tree := Id.run do
+def exclusion (b : Box) (center : V) (corners views : Array V) (n : V) : Option Tree := Id.run do
   let B := base (b.chart == 1)
-  let q (i : Nat) :=
-    let val (j : Nat) := (a[2+j]!.atIndex (if i == 8 then 3 else 2*(i/2^j%2))).v
-    let (x,y,z) := gFace b.face (if b.face%2 == 0 then 1 else -1) (val 0) (val 1)
-    B.prod ⟨1,x*val 2,y*val 2,z*val 2/2⟩
-  let n (i : Nat) : H :=
-    let v := unit (view (a[0]!.atIndex (if i == 4 then 3 else 2*(i/2))).v
-      (a[1]!.atIndex (if i == 4 then 3 else 2*(i%2))).v)
-    ⟨0,v.x,v.y,v.z⟩
-  let p := q 8
-  let h := (n 4).prod p
-  let qs := (Array.range 8).map q
+  let q (r : V) := B.prod ⟨1,r.x,r.y,r.z⟩
+  let half (v : V) : H := ⟨0,v.x,v.y,v.z⟩
+  let p := q center
+  let h := (half n).prod p
+  let qs := corners.map q
   let threshold := B.sq + 1e-9
   for k in [:60] do
     let t := tests[k%30]?.getD ⟨0,0,0,0⟩
@@ -140,7 +138,7 @@ def exclusion (b : Box) (a : Array Axis) : Option Tree := Id.run do
     else
       let mut ok := true
       for i in [:4] do
-        if !beats (((n i).times (-1)).prod w) then
+        if !beats (((half (unit views[i]!)).times (-1)).prod w) then
           ok := false
           break
       if !ok then continue
@@ -207,8 +205,8 @@ def normal (views q : Array V) (pair : Nat) (sign : Float) : Option Normal := Id
 def candidate (b : Box) (views : Array V) (ms : Array M) (i j k : Nat) : Option Tree := do
   let s := ((verts[i]!.scale (8-k.toUInt64.toFloat)).add (verts[j]!.scale k.toUInt64.toFloat)).scale 0.125
   let pair := (contact b i k).getD 90
-  -- At contact the first radial control has zero displacement.
-  let q := (if pair < 90 then ms.extract 9 ms.size else ms).map (·.apply s)
+  -- At contact the first pair (zero radius twice) is equality for every normal.
+  let q := (if pair < 90 then ms.extract 1 ms.size else ms).map (·.apply s)
   let pos ← normal views q pair 1
   let neg ← normal views q pair (-1)
   return .witness i j k pos neg
@@ -239,9 +237,9 @@ public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat ×
     let a := bounds[i]!
     if !x[i]!.isFinite || x[i]! < a.c - a.h || x[i]! > a.c + a.h then
       throw s!"coordinate {i} outside [{a.c - a.h}, {a.c + a.h}]"
-  let a := x.map fun v => Axis.mk v 0
+  let r := rotation b.face x[2]! x[3]! x[4]!
   let lines := edges (unit (view x[0]! x[1]!))
-  let (q, d) := relative b a 3 3 3
+  let (q, d) := relative b.chart r r
   let rot := q.scale (1/d)
   let mut best := (-1e20, 0)
   for i in [:verts.size] do
@@ -251,14 +249,15 @@ public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat ×
 
 def leaf (b : Box) : Option Tree := Id.run do
   let a := axes b
-  if let some t := exclusion b a then return some t
-  let (q,d) := relative b a 3 3 3
-  let qs := (Array.range 27).map fun i => relative b a (i/3%3) (i%3) (i/9)
-  if qs.any (fun (_,e) => e <= 0) then return none
-  let ms := qs.map fun (m,e) => m.scale (1/e)
+  let r := rotation b.face a[2]!.c a[3]!.c a[4]!.c
+  -- At zero radius, corners 0 through 3 coincide. Keep the last of them.
+  let first := if a[4]!.c == a[4]!.h then 3 else 0
+  let corners := (Array.range (8-first)).map fun i => corner b.face a (first+i)
   let views := (Array.range 4).map fun i =>
-    view (a[0]!.atIndex (2*(i/2))).v (a[1]!.atIndex (2*(i%2))).v
+    view (a[0]!.endpoint (i/2)) (a[1]!.endpoint i)
   let n := unit (view a[0]!.c a[1]!.c)
+  if let some t := exclusion b r corners views n then return some t
+  let (q,d) := relative b.chart r r
   let lines := edges n
   let rot := q.scale (1/d)
   let points := verts.map fun p =>
@@ -269,6 +268,8 @@ def leaf (b : Box) : Option Tree := Id.run do
     if i%6 >= 3 then continue
     let v := score lines points[i]!
     if v > 0 then pool := pool.push (v,i)
+  if pool.isEmpty then return none
+  let some ms := pairMaps b.chart corners | return none
   pool := pool.qsort fun (x,i) (y,j) => x > y || (x == y && i < j)
   for (_,i) in pool do
     if let some t := candidate b views ms i 0 0 then return some t

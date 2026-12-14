@@ -1,13 +1,12 @@
 module
 
-public import Cayley.Soundness.Leaf.GapPoly
+public import Cayley.Soundness.Leaf.Semantics
 public import Cayley.Soundness.Leaf.VertexTables
-public import Cayley.Soundness.Pack.Bernstein
 
 @[expose] public section
 
 /-!
-# Evaluation of gap polynomials, packed support scores and vertex interpolation
+# Packed support scores and vertex interpolation
 -/
 
 namespace Cayley
@@ -41,52 +40,6 @@ theorem vertexCoord_err (x : ℝ) (a : ℤ) (ha : |x - (a : ℝ) / 2 ^ 160| ≤ 
 theorem vR_err {t : ℕ} (ht : t < 90) : ∀ i, |(vtx t - vR t) i| ≤ 1 / 2 ^ 60 := fun i => by
   have h := vertex_approx t ht i
   fin_cases i <;> exact vertexCoord_err _ _ h
-
-/-! ## The decoded polynomials -/
-
-section polys
-
-variable (b : Box) (S : ℤ × ℤ × ℤ)
-
-theorem gapPE_fields_real (t : Fin 3 → ℝ) :
-    let g := gapR b S t
-    (gapPE b S).b0.ev t = g.b0 ∧ (gapPE b S).b1.ev t = g.b1 ∧ (gapPE b S).b2.ev t = g.b2 ∧
-    (gapPE b S).kd.ev t = g.kd ∧ (gapPE b S).l0.ev t = g.l0 ∧
-    (gapPE b S).l1.ev t = g.l1 ∧ (gapPE b S).l2.ev t = g.l2 :=
-  ⟨gapPE_real b S t 0,
-    gapPE_real b S t 1, gapPE_real b S t 2, gapPE_real b S t 3, gapPE_real b S t 4,
-    gapPE_real b S t 5, gapPE_real b S t 6⟩
-
-theorem gapPE_deg_le (hj : b.chart < 2) (hf : b.face < 6) (k : Fin 7) (i : Fin 3) :
-    ((gapPE b S).get k).deg i ≤ 2 := by
-  have h := congrFun (gapPE_deg b S k) i
-  exact h ▸ gapDeg_le b hj hf _ k i
-
-/-- The Kronecker point as a function. -/
-abbrev pXv : Fin 3 → ℤ := fun i => pX i.val
-
-theorem gapPE_fields_int :
-    let g := pGapData b S
-    (gapPE b S).b0.ev pXv = g.b0 ∧
-    (gapPE b S).b1.ev pXv = g.b1 ∧ (gapPE b S).b2.ev pXv = g.b2 ∧
-    (gapPE b S).kd.ev pXv = g.kd ∧ (gapPE b S).l0.ev pXv = g.l0 ∧
-    (gapPE b S).l1.ev pXv = g.l1 ∧ (gapPE b S).l2.ev pXv = g.l2 :=
-  ⟨gapPE_int b S 0,
-    gapPE_int b S 1, gapPE_int b S 2, gapPE_int b S 3, gapPE_int b S 4,
-    gapPE_int b S 5, gapPE_int b S 6⟩
-
-theorem O_eq : O = 2 ^ 287 := by unfold O; norm_num [PW]
-
-/-- The Bernstein transform and threshold subtraction fit in a signed slot. -/
-theorem bern_room {n : ℕ} (h : n < 2 ^ 278) : 27 * (n : ℤ) + 2 ^ 278 ≤ O := by
-  have hO : (O : ℤ) = 512 * 2 ^ 278 := by
-    rw [O_eq]; push_cast
-  have h' : (n : ℤ) < 2 ^ 278 := by exact_mod_cast h
-  rw [hO]
-  generalize (2 : ℤ) ^ 278 = Q at *
-  omega
-
-end polys
 
 /-! ## Packed support comparisons -/
 

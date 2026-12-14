@@ -97,7 +97,14 @@ accepts both subtrees.
 
 Each root box is split four times along every branch, giving 16 pieces that
 can be processed in parallel. For each piece a floating-point search in Lean
-finds a tree. The search is untrusted. The elaborator submits small subtrees
+finds a tree. To propose a normal the search evaluates the polarized
+numerator from Chapter~\ref{chap:polybounds} on each unordered pair of
+corners. When the polarized denominator $d$ is positive, dividing the
+numerator by $d$ gives a point whose support comparison is linear in
+the normal. The search clips a polygon of candidate normals using
+these inequalities. A nonpositive $d$ leads to further subdivision.
+
+The search is untrusted. The elaborator submits small subtrees
 of at most 16 leaves to the Lean kernel. For each such subtree the proposed
 proof of acceptance is \texttt{Eq.refl true}, so the kernel must reduce the
 integer checker to \texttt{true}. Lemma~\ref{lem:certified_split} then

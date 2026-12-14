@@ -122,14 +122,14 @@ on the stored grid. Its error is a convex combination of endpoint errors.
 
 \begin{lemma}[Support comparison]
 \label{lem:ordinary}
-\lean{Cayley.Projective.polynomial_bound, Cayley.Projective.polynomial_real, Cayley.Projective.ordinary}
+\lean{Cayley.Projective.ordinary}
 \leanok
-\uses{lem:scores, thm:bern_bound, lem:packed_bounds, lem:norm_guard, def:charts}
+\uses{lem:scores, thm:polar_bound, def:charts}
 Away from the paired case the normal test implies $w\cdot QS\ge q+E$.
 \end{lemma}
 \begin{proof}
 \leanok
-The polynomial comparison, after removing positive integer scales, gives
+The quadratic comparison, after removing positive integer scales, gives
 \[
  D(r)(w\cdot Q\hat S-q)\ge128E,\qquad D(r)=1+\|r\|^2.
 \]
@@ -141,9 +141,9 @@ this error and the outer error $E$.
 
 \begin{lemma}[Paired contact]
 \label{lem:paired}
-\lean{Cayley.Checker.contact, Cayley.cayV_displacement, Cayley.dividedDisplacement_bound, Cayley.Projective.polynomial_contact, Cayley.Projective.paired}
+\lean{Cayley.Checker.contact, Cayley.cayV_displacement, Cayley.dividedDisplacement_bound, Cayley.Projective.paired}
 \leanok
-\uses{lem:scores, lem:tau_pair, lem:cayley_rodrigues, def:faces, thm:bern_bound, lem:packed_bounds, lem:norm_guard}
+\uses{lem:scores, lem:tau_pair, lem:cayley_rodrigues, def:faces, thm:polar_bound}
 In a box meeting $\rho=0$, suppose $S$ is a vertex and $B_jS$ is its
 known paired outer vertex. The contact test implies
 $w\cdot QS\ge w\cdot B_j S$.
@@ -155,11 +155,15 @@ With $r=\rho c$ the exact displacement factors as
  D(r)(QS-B_jS)=2\rho B_j L(S),\qquad
  L(S)=c\times S+\rho c\times(c\times S).
 \]
-The test checks that $w\cdot B_j L(\hat S)\ge128E$. For
-$\|c\|_\infty\le1$ and $0\le\rho\le2$, the coordinate error in $L$
+The test gives
+\[
+ D(r)w\cdot(Q\hat S-B_j\hat S)\ge 2\rho\cdot128E.
+\]
+For $\|c\|_\infty\le1$ and $0\le\rho\le2$, the coordinate error in $L$
 is at most $10\epsilon$. Applying $B_j$ gives at most $20\epsilon$.
-Thus $w\cdot B_j L(S)\ge0$. Multiplication by $2\rho$ preserves this
-inequality even at zero radius.
+The left side therefore changes by at most $2\rho\cdot20E$ when
+$\hat S$ is replaced by $S$. Since $D(r)>0$, the claimed comparison
+follows even at zero radius.
 \end{proof}
 
 \begin{theorem}
