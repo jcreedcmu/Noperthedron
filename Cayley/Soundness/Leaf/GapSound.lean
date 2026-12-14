@@ -23,18 +23,26 @@ open scoped Matrix
 
 /-! ## The vertex table -/
 
-/-- The kernel vertex table is the integer table `vtxZ`. -/
-theorem vt_eq : ∀ t < 90, vt t = vtxZ t := by
-  decide +kernel
-
-/-- An integer point over `2^160` as a real vector. -/
-noncomputable def sR (S : ℤ × ℤ × ℤ) : Fin 3 → ℝ := fun i => svec S i / 2 ^ 160
+/-- An integer point over `2^80` as a real vector. -/
+noncomputable def sR (S : ℤ × ℤ × ℤ) : Fin 3 → ℝ := fun i => svec S i / 2 ^ 80
 
 /-- The tabulated vertex as a real vector. -/
 noncomputable def vR (t : ℕ) : Fin 3 → ℝ := sR (vt t)
 
+/-- Rounding to the vertex grid costs at most half a step of size `2⁻⁷⁷`. -/
+theorem vertexCoord_err (x : ℝ) (a : ℤ) (ha : |x - (a : ℝ) / 2 ^ 160| ≤ 1 / 2 ^ 61) :
+    |x - (vertexCoord a : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 60 := by
+  have h : |a - vertexCoord a * 2 ^ 80| ≤ 2 ^ 82 := by
+    unfold vertexCoord
+    rw [abs_le]
+    constructor <;> omega
+  have hr : |(a : ℝ) - vertexCoord a * 2 ^ 80| ≤ 2 ^ 82 := by exact_mod_cast h
+  rw [abs_le] at ha hr ⊢
+  constructor <;> linarith
+
 theorem vR_err {t : ℕ} (ht : t < 90) : ∀ i, |(vtx t - vR t) i| ≤ 1 / 2 ^ 60 := fun i => by
-  simpa only [vR, sR, vt_eq t ht, Pi.sub_apply] using vertex_approx t ht i
+  have h := vertex_approx t ht i
+  fin_cases i <;> exact vertexCoord_err _ _ h
 
 /-! ## The decoded polynomials -/
 
@@ -91,13 +99,9 @@ theorem gapSc_eq (b : Box) : (2 : ℝ) ^ gapSc b = ((2 : ℝ) ^ b.K) ^ 2 * betaS
 
 /-- The real value of `F_T`: the scaled gap of the tabulated vertices. -/
 theorem Fp_real (hj : b.chart < 5) (t : Fin 5 → ℝ) (T : ℤ × ℤ × ℤ) :
-    (Fp b S w0 w1 T).ev t = 2 ^ gapSc b * 2 ^ 160 *
-      (cayleyDenom (kpt b t 1) (-kpt b t 0) 0 * kapJ b.chart *
-        cayleyDenom (rOf (kblow b.chart) b.face (kpt b t) 0) (rOf (kblow b.chart) b.face (kpt b t) 1)
-          (rOf (kblow b.chart) b.face (kpt b t) 2) *
-        (lin w0 w1 ((outerRot (kpt b t 0) (kpt b t 1) * Qm b.chart (rOf (kblow b.chart) b.face (kpt b t)))
-            *ᵥ sR S) -
-          lin w0 w1 (outerRot (kpt b t 0) (kpt b t 1) *ᵥ fun i => svec T i / 2 ^ 160))) := by
+    (Fp b S w0 w1 T).ev t = 2 ^ gapSc b * 2 ^ 80 *
+      scaledGap b.chart b.face (kpt b t) w0 w1 (sR S) (sR T) := by
+  simp only [scaledGap]
   obtain ⟨ha0, ha1, ha2, hb0, hb1, hb2, hkd, -, -, -⟩ := gp_fields_real b S w0 w1 t
   obtain ⟨eb0, eb1, eb2, ekd⟩ := gapR_beta b hj S w0 w1 t
   have hNo : NoR (kpt b t) = cayleyDenom (kpt b t 1) (-kpt b t 0) 0 • outerRot (kpt b t 0) (kpt b t 1) :=
@@ -120,41 +124,35 @@ theorem Fp_real (hj : b.chart < 5) (t : Fin 5 → ℝ) (T : ℤ × ℤ × ℤ) :
   have hN : cayleyNumeratorMatrix (r 0) (r 1) (r 2) = cayleyDenom (r 0) (r 1) (r 2) • cayV r :=
     cayleyNumeratorMatrix_eq_denom_smul _ _ _
   have hM := chartMR_eq b.chart hj
-  have hS : svec S = (2 : ℝ) ^ 160 • sR S := by
+  have hS : svec S = (2 : ℝ) ^ 80 • sR S := by
     funext i; simp only [sR, Pi.smul_apply, smul_eq_mul]; field_simp
-  have hT : svec T = (2 : ℝ) ^ 160 • (fun i => svec T i / 2 ^ 160) := by
-    funext i; simp only [Pi.smul_apply, smul_eq_mul]; field_simp
-  simp only [v, hNo, hN, hM, hS, Qm]
-  conv_lhs => rw [hT]
-  simp only [lin, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Matrix.smul_apply,
-    Matrix.mul_apply, smul_eq_mul, Pi.smul_apply]
+  have hT : svec T = (2 : ℝ) ^ 80 • sR T := by
+    funext i; simp only [sR, Pi.smul_apply, smul_eq_mul]; field_simp
+  simp only [v, hNo, hN, hM, hS, hT, Qm, ← Matrix.mulVec_mulVec, Matrix.smul_mulVec,
+    Matrix.mulVec_smul, lin_smul]
   ring
 
 /-- The real value of `L` (blown-up charts): the scaled paired-vertex bracket. -/
 theorem Lp_real (hj : b.chart < 5) (hbl : b.chart = 0 ∨ b.chart = 4) (t : Fin 5 → ℝ) :
-    2 * (Lp b S w0 w1).ev t = 2 ^ gapScL b * 2 ^ 160 *
-      (2 * lin w0 w1 (NoR (kpt b t) *ᵥ (chartMR b.chart *ᵥ
-        (crossR (faceR b.face (kpt b t 2) (kpt b t 3)) (sR S) +
-          kpt b t 4 • crossR (faceR b.face (kpt b t 2) (kpt b t 3))
-            (crossR (faceR b.face (kpt b t 2) (kpt b t 3)) (sR S)))))) := by
+    2 * (Lp b S w0 w1).ev t = 2 ^ gapScL b * 2 ^ 80 *
+      dividedGap b.chart b.face (kpt b t) w0 w1 (sR S) := by
+  simp only [dividedGap]
   obtain ⟨ha0, ha1, ha2, -, -, -, -, hl0, hl1, hl2⟩ := gp_fields_real b S w0 w1 t
   obtain ⟨el0, el1, el2⟩ := gapR_L b hj hbl S w0 w1 t
   set g := gapR b S w0 w1 t
   set c := faceR b.face (kpt b t 2) (kpt b t 3)
-  set v := chartMR b.chart *ᵥ (crossR c (svec S) + kpt b t 4 • crossR c (crossR c (svec S)))
+  set v := chartMR b.chart *ᵥ dividedDisplacement c (kpt b t 4) (svec S)
   have hα := gapR_alpha b S w0 w1 t (((2 : ℝ) ^ b.K) ^ 3 • v)
   simp only [Pi.smul_apply, smul_eq_mul] at hα
   have e : (Lp b S w0 w1).ev t = g.a0 * ((2 ^ b.K) ^ 3 * v 0) + g.a1 * ((2 ^ b.K) ^ 3 * v 1) +
       g.a2 * ((2 ^ b.K) ^ 3 * v 2) := by
     simp only [Lp, PE.ev, ha0, ha1, ha2, hl0, hl1, hl2, el0, el1, el2]
-  have hS : svec S = (2 : ℝ) ^ 160 • sR S := by
+  have hS : svec S = (2 : ℝ) ^ 80 • sR S := by
     funext i; simp only [sR, Pi.smul_apply, smul_eq_mul]; field_simp
   have hsc : (2 : ℝ) ^ gapScL b = ((2 : ℝ) ^ b.K) ^ 2 * ((2 : ℝ) ^ b.K) ^ 3 := by
     unfold gapScL; rw [← pow_mul, ← pow_mul, ← pow_add]; congr 1; ring
   rw [e, hα, hsc]
-  simp only [v, hS, crossR_smul_right, smul_add, Matrix.mulVec_smul, Matrix.mulVec_add]
-  simp only [lin, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Pi.smul_apply, Pi.add_apply,
-    smul_eq_mul]
+  simp only [v, hS, map_smul, Matrix.mulVec_smul, lin_smul]
   ring
 
 /-! ### Degrees and norms -/
@@ -176,7 +174,7 @@ theorem fits_all (hj : b.chart < 5) (hf : b.face < 6) (T : ℤ × ℤ × ℤ) :
     simp only [Ap, Ep0, Ep1, Ep2, Fp, xp, Lp, PE.deg, L3]
     fin_cases i <;> simp [degB] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 ⊢ <;> omega
 
-theorem O_eq : O = 2 ^ 399 := by unfold O; norm_num [PW]
+theorem O_eq : O = 2 ^ 287 := by unfold O; norm_num [PW]
 
 theorem nrm_add' (a c : PE) : (PE.add a c).nrm = a.nrm + c.nrm := rfl
 theorem nrm_sub' (a c : PE) : (PE.sub a c).nrm = a.nrm + c.nrm := rfl
@@ -186,10 +184,10 @@ theorem nrm_c' (z : ℤ) : (PE.c z).nrm = z.natAbs := rfl
 theorem gapNrmOK_spec {b : Box} {S : ℤ × ℤ × ℤ} {w0 w1 : ℤ} (h : gapNrmOK b S w0 w1 = true) :
     (gapNrm b S w0 w1).a0 * (gapNrm b S w0 w1).b0 + (gapNrm b S w0 w1).a1 * (gapNrm b S w0 w1).b1 +
         (gapNrm b S w0 w1).a2 * (gapNrm b S w0 w1).b2 +
-        2 ^ 161 * ((gapNrm b S w0 w1).a0 + (gapNrm b S w0 w1).a1 + (gapNrm b S w0 w1).a2) *
-          (gapNrm b S w0 w1).kd < 2 ^ 390 ∧
+        2 ^ 81 * ((gapNrm b S w0 w1).a0 + (gapNrm b S w0 w1).a1 + (gapNrm b S w0 w1).a2) *
+          (gapNrm b S w0 w1).kd < 2 ^ 278 ∧
       (gapNrm b S w0 w1).a0 * (gapNrm b S w0 w1).l0 + (gapNrm b S w0 w1).a1 * (gapNrm b S w0 w1).l1 +
-        (gapNrm b S w0 w1).a2 * (gapNrm b S w0 w1).l2 < 2 ^ 390 := by
+        (gapNrm b S w0 w1).a2 * (gapNrm b S w0 w1).l2 < 2 ^ 278 := by
   unfold gapNrmOK at h
   simp only [Bool.and_eq_true, Nat.blt_eq] at h
   exact h
@@ -212,10 +210,10 @@ def worstBox (chart face : ℕ) : Box :=
   ⟨chart, face, 16, List.replicate 5 ((2 ^ 17 : ℕ) : ℤ), List.replicate 5 ((2 ^ 17 : ℕ) : ℤ)⟩
 
 /-- Every coordinate at the vertex bound. -/
-def S161 : ℤ × ℤ × ℤ := (((2 ^ 161 : ℕ) : ℤ), ((2 ^ 161 : ℕ) : ℤ), ((2 ^ 161 : ℕ) : ℤ))
+def worstVertex : ℤ × ℤ × ℤ := (((2 ^ 81 : ℕ) : ℤ), ((2 ^ 81 : ℕ) : ℤ), ((2 ^ 81 : ℕ) : ℤ))
 
 theorem gapNrmOK_worst : ∀ chart < 5, ∀ face < 6,
-    gapNrmOK (worstBox chart face) S161 1024 1024 = true := by
+    gapNrmOK (worstBox chart face) worstVertex 1024 1024 = true := by
   decide +kernel
 
 theorem worstBox_getD (chart face i : ℕ) (hi : i < 5) :
@@ -227,7 +225,7 @@ theorem worstBox_getD (chart face i : ℕ) (hi : i < 5) :
 theorem gapNrmOK_box (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.length = 5)
     (hlh : b.h.length = 5) (hmag : ∀ i : Fin 5, |b.c.getD i 0| + |b.h.getD i 0| ≤ 2 * 2 ^ b.K)
     {S : ℤ × ℤ × ℤ}
-    (bv : S.1.natAbs ≤ 2 ^ 161 ∧ S.2.1.natAbs ≤ 2 ^ 161 ∧ S.2.2.natAbs ≤ 2 ^ 161)
+    (bv : S.1.natAbs ≤ 2 ^ 81 ∧ S.2.1.natAbs ≤ 2 ^ 81 ∧ S.2.2.natAbs ≤ 2 ^ 81)
     {w0 w1 : ℤ} (hn : nrmOK b w0 w1 = true) :
     gapNrmOK b S w0 w1 = true := by
   simp only [nrmOK, Bool.and_eq_true, Nat.ble_eq] at hn
@@ -265,17 +263,17 @@ theorem gapNrmOK_box (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.l
     split_ifs at this with hi
     · exact this
     · simp only [Int.natAbs_zero, nonpos_iff_eq_zero] at this; omega
-  · simp only [S161, Int.natAbs_natCast]; exact bv.1
-  · simp only [S161, Int.natAbs_natCast]; exact bv.2.1
-  · simp only [S161, Int.natAbs_natCast]; exact bv.2.2
+  · simp only [worstVertex, Int.natAbs_natCast]; exact bv.1
+  · simp only [worstVertex, Int.natAbs_natCast]; exact bv.2.1
+  · simp only [worstVertex, Int.natAbs_natCast]; exact bv.2.2
   · simpa using hw0
   · simpa using hw1
 
-theorem nrm_all390 (h : gapNrmOK b S w0 w1 = true) (T : ℤ × ℤ × ℤ)
-    (hT : T.1.natAbs < 2 ^ 161 ∧ T.2.1.natAbs < 2 ^ 161 ∧ T.2.2.natAbs < 2 ^ 161) :
-    (Ap b S w0 w1).nrm < 2 ^ 390 ∧ (Ep0 b S w0 w1).nrm < 2 ^ 390 ∧ (Ep1 b S w0 w1).nrm < 2 ^ 390 ∧
-      (Ep2 b S w0 w1).nrm < 2 ^ 390 ∧ (Fp b S w0 w1 T).nrm < 2 ^ 390 ∧
-        (Lp b S w0 w1).nrm < 2 ^ 390 := by
+theorem nrm_all_gap (h : gapNrmOK b S w0 w1 = true) (T : ℤ × ℤ × ℤ)
+    (hT : T.1.natAbs < 2 ^ 81 ∧ T.2.1.natAbs < 2 ^ 81 ∧ T.2.2.natAbs < 2 ^ 81) :
+    (Ap b S w0 w1).nrm < 2 ^ 278 ∧ (Ep0 b S w0 w1).nrm < 2 ^ 278 ∧ (Ep1 b S w0 w1).nrm < 2 ^ 278 ∧
+      (Ep2 b S w0 w1).nrm < 2 ^ 278 ∧ (Fp b S w0 w1 T).nrm < 2 ^ 278 ∧
+        (Lp b S w0 w1).nrm < 2 ^ 278 := by
   have hn : ∀ k, ((gp b S w0 w1).get k).nrm = (gapNrm b S w0 w1).get k :=
     gapPE_nrm b S w0 w1
   have n0 := hn 0; have n1 := hn 1; have n2 := hn 2; have n3 := hn 3; have n4 := hn 4
@@ -288,9 +286,9 @@ theorem nrm_all390 (h : gapNrmOK b S w0 w1 = true) (T : ℤ × ℤ × ℤ)
   obtain ⟨t1, t2, t3⟩ := hT
   clear h hn n0 n1 n2 n3 n4 n5 n6 n7 n8 n9
   clear_value nb
-  have hP : 1 ≤ (2 : ℕ) ^ 161 := Nat.one_le_two_pow
-  generalize (2 : ℕ) ^ 161 = P at *
-  generalize (2 : ℕ) ^ 390 = Q at *
+  have hP : 1 ≤ (2 : ℕ) ^ 81 := Nat.one_le_two_pow
+  generalize (2 : ℕ) ^ 81 = P at *
+  generalize (2 : ℕ) ^ 278 = Q at *
   generalize nb.a0 = a0 at *
   generalize nb.a1 = a1 at *
   generalize nb.a2 = a2 at *
@@ -305,25 +303,25 @@ theorem nrm_all390 (h : gapNrmOK b S w0 w1 = true) (T : ℤ × ℤ × ℤ)
   have h3 := Nat.mul_le_mul_right kd hx
   refine ⟨by omega, by omega, by omega, by omega, by omega, by omega⟩
 
-theorem two390_lt_O : (2 : ℕ) ^ 390 < O := by
+theorem gap_limit_lt_O : (2 : ℕ) ^ 278 < O := by
   rw [O_eq]; exact Nat.pow_lt_pow_right (by norm_num) (by norm_num)
 
 theorem nrm_all (h : gapNrmOK b S w0 w1 = true) (T : ℤ × ℤ × ℤ)
-    (hT : T.1.natAbs < 2 ^ 161 ∧ T.2.1.natAbs < 2 ^ 161 ∧ T.2.2.natAbs < 2 ^ 161) :
+    (hT : T.1.natAbs < 2 ^ 81 ∧ T.2.1.natAbs < 2 ^ 81 ∧ T.2.2.natAbs < 2 ^ 81) :
     (Ap b S w0 w1).nrm < O ∧ (Ep0 b S w0 w1).nrm < O ∧ (Ep1 b S w0 w1).nrm < O ∧
       (Ep2 b S w0 w1).nrm < O ∧ (Fp b S w0 w1 T).nrm < O ∧ (Lp b S w0 w1).nrm < O := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := nrm_all390 b S w0 w1 h T hT
-  have := two390_lt_O
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := nrm_all_gap b S w0 w1 h T hT
+  have := gap_limit_lt_O
   exact ⟨h1.trans this, h2.trans this, h3.trans this, h4.trans this, h5.trans this, h6.trans this⟩
 
-/-- Room for the Bernstein transform: `243 n + 2^390 ≤ O` when `n < 2^390`, and for `2n`. -/
-theorem bern_room {n : ℕ} (h : n < 2 ^ 390) : 243 * (n : ℤ) + 2 ^ 390 ≤ O ∧
-    243 * ((2 * n : ℕ) : ℤ) + 2 ^ 390 ≤ O := by
-  have hO : (O : ℤ) = 512 * 2 ^ 390 := by
+/-- Room for the Bernstein transform: `243 n + 2^278 ≤ O` when `n < 2^278`, and for `2n`. -/
+theorem bern_room {n : ℕ} (h : n < 2 ^ 278) : 243 * (n : ℤ) + 2 ^ 278 ≤ O ∧
+    243 * ((2 * n : ℕ) : ℤ) + 2 ^ 278 ≤ O := by
+  have hO : (O : ℤ) = 512 * 2 ^ 278 := by
     rw [O_eq]; push_cast
-  have h' : (n : ℤ) < 2 ^ 390 := by exact_mod_cast h
+  have h' : (n : ℤ) < 2 ^ 278 := by exact_mod_cast h
   rw [hO]; push_cast
-  generalize (2 : ℤ) ^ 390 = Q at *
+  generalize (2 : ℤ) ^ 278 = Q at *
   constructor <;> omega
 
 end polys
@@ -343,10 +341,10 @@ theorem testBit_top {x n : ℕ} (hx : x < 2 ^ (n + 1)) : x.testBit n = decide (2
     simp [this, h]
 
 /-- One table term of the packed sum. -/
-theorem tab_eq (e : ℤ) (tn tp : ℕ) (dn dp : ℕ → ℕ) (hn : tn = packN 640 dn 90)
-    (hp : tp = packN 640 dp 90) :
+theorem tab_eq (e : ℤ) (tn tp : ℕ) (dn dp : ℕ → ℕ) (hn : tn = packN 320 dn 90)
+    (hp : tp = packN 320 dp 90) :
     (if 0 ≤ e then tn else tp) * e.natAbs =
-      packN 640 (fun t => e.natAbs * (if 0 ≤ e then dn t else dp t)) 90 := by
+      packN 320 (fun t => e.natAbs * (if 0 ≤ e then dn t else dp t)) 90 := by
   rw [mul_comm]; split_ifs <;> simp only [hn, hp, packN_mul_left]
 
 /-- Its slot `t`. -/
@@ -357,7 +355,7 @@ def quickDig (C e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ) (t : ℕ) : ℕ :=
     (n0 * (BT - (vt t).1.natAbs) + (n1 * (BT - (vt t).2.1.natAbs) + n2 * (BT - (vt t).2.2.natAbs)))
 
 theorem quickV_eq (C e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ) :
-    quickV C e00 e01 e02 n0 n1 n2 = packN 640 (quickDig C e00 e01 e02 n0 n1 n2) 90 := by
+    quickV C e00 e01 e02 n0 n1 n2 = packN 320 (quickDig C e00 e01 e02 n0 n1 n2) 90 := by
   simp only [quickV, Nat.add_eq, Nat.mul_eq]
   rw [tab_eq e00 tnx tpx _ _ tnx_eq tpx_eq, tab_eq e01 tny tpy _ _ tny_eq tpy_eq,
     tab_eq e02 tnz tpz _ _ tnz_eq tpz_eq, onesT_eq, tax_eq, tay_eq, taz_eq]
@@ -371,8 +369,8 @@ theorem quickDig_int (C e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ) (hC : 0 ≤ C) {t : 
       (n0 + n1 + n2 : ℕ)) - ((vt t).1 * e00 + (vt t).2.1 * e01 + (vt t).2.2 * e02) -
       ((vt t).1.natAbs * n0 + (vt t).2.1.natAbs * n1 + (vt t).2.2.natAbs * n2 : ℕ) := by
   obtain ⟨b1, b2, b3⟩ := vt_bound t ht
-  have hB : (2 : ℕ) ^ 161 ≤ BT := by unfold BT; exact Nat.pow_le_pow_right (by norm_num) (by norm_num)
-  have term : ∀ (e T : ℤ), T.natAbs < 2 ^ 161 →
+  have hB : (2 : ℕ) ^ 81 ≤ BT := by unfold BT; exact Nat.pow_le_pow_right (by norm_num) (by norm_num)
+  have term : ∀ (e T : ℤ), T.natAbs < 2 ^ 81 →
       |e| * (if 0 ≤ e then ((((BT : ℤ) - T).toNat : ℕ) : ℤ) else (((T + BT).toNat : ℕ) : ℤ)) =
         (BT : ℤ) * |e| - T * e := by
     intro e T hT
@@ -383,7 +381,7 @@ theorem quickDig_int (C e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ) (hC : 0 ≤ C) {t : 
     split_ifs with he
     · rw [Int.toNat_of_nonneg (by linarith), abs_of_nonneg he]; ring
     · rw [Int.toNat_of_nonneg (by linarith), abs_of_neg (by linarith)]; ring
-  have term2 : ∀ (n : ℕ) (T : ℤ), T.natAbs < 2 ^ 161 →
+  have term2 : ∀ (n : ℕ) (T : ℤ), T.natAbs < 2 ^ 81 →
       (n : ℤ) * ((BT - T.natAbs : ℕ) : ℤ) = (BT : ℤ) * n - |T| * n := by
     intro n T hT
     have : T.natAbs ≤ BT := le_trans hT.le hB
@@ -395,23 +393,23 @@ theorem quickDig_int (C e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ) (hC : 0 ≤ C) {t : 
   ring
 
 theorem quick_bit (q e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ)
-    (hC : 0 ≤ p2 639 + q - p2 170 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) +
+    (hC : 0 ≤ p2 319 + q - p2 90 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) +
       ((n0 : ℤ) + n1 + n2)))
-    (hC2 : p2 639 + q - p2 170 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) + ((n0 : ℤ) + n1 + n2)) +
-      2 * p2 170 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) + ((n0 : ℤ) + n1 + n2)) < p2 640)
+    (hC2 : p2 319 + q - p2 90 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) + ((n0 : ℤ) + n1 + n2)) +
+      2 * p2 90 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) + ((n0 : ℤ) + n1 + n2)) < p2 320)
     {t : ℕ} (ht : t < 90)
-    (hb : (quickV (p2 639 + q - p2 170 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) +
-      ((n0 : ℤ) + n1 + n2))) e00 e01 e02 n0 n1 n2).testBit (640 * t + 639) = true) :
+    (hb : (quickV (p2 319 + q - p2 90 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) +
+      ((n0 : ℤ) + n1 + n2))) e00 e01 e02 n0 n1 n2).testBit (320 * t + 319) = true) :
     0 ≤ q - ((vt t).1 * e00 + (vt t).2.1 * e01 + (vt t).2.2 * e02) -
       ((vt t).1.natAbs * n0 + (vt t).2.1.natAbs * n1 + (vt t).2.2.natAbs * n2 : ℕ) := by
-  set C := p2 639 + q - p2 170 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) + ((n0 : ℤ) + n1 + n2))
-  have hBT : (p2 170 : ℤ) = BT := by simp [p2, BT]
-  have hdig : ∀ j < 90, quickDig C e00 e01 e02 n0 n1 n2 j < 2 ^ 640 := by
+  set C := p2 319 + q - p2 90 * (((e00.natAbs : ℤ) + e01.natAbs + e02.natAbs) + ((n0 : ℤ) + n1 + n2))
+  have hBT : (p2 90 : ℤ) = BT := by simp [p2, BT]
+  have hdig : ∀ j < 90, quickDig C e00 e01 e02 n0 n1 n2 j < 2 ^ 320 := by
     intro j hj
     have e := quickDig_int C e00 e01 e02 n0 n1 n2 hC hj
     obtain ⟨b1, b2, b3⟩ := vt_bound j hj
-    have hB : (2 : ℕ) ^ 161 ≤ BT := by unfold BT; exact Nat.pow_le_pow_right (by norm_num) (by norm_num)
-    have k : ∀ (e T : ℤ), T.natAbs < 2 ^ 161 → -(T * e) ≤ BT * e.natAbs := by
+    have hB : (2 : ℕ) ^ 81 ≤ BT := by unfold BT; exact Nat.pow_le_pow_right (by norm_num) (by norm_num)
+    have k : ∀ (e T : ℤ), T.natAbs < 2 ^ 81 → -(T * e) ≤ BT * e.natAbs := by
       intro e T hT
       have : (T.natAbs : ℤ) ≤ BT := by exact_mod_cast le_trans hT.le hB
       have h1 : -(T * e) ≤ |T * e| := neg_le_abs _
@@ -420,9 +418,9 @@ theorem quick_bit (q e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ)
         (abs_nonneg _)
       simp only [Int.natCast_natAbs]; linarith
     have k1 := k e00 _ b1; have k2 := k e01 _ b2; have k3 := k e02 _ b3
-    have hp : (p2 640 : ℤ) = ((2 ^ 640 : ℕ) : ℤ) := rfl
+    have hp : (p2 320 : ℤ) = ((2 ^ 320 : ℕ) : ℤ) := rfl
     rw [hBT] at hC2
-    have : (quickDig C e00 e01 e02 n0 n1 n2 j : ℤ) < ((2 ^ 640 : ℕ) : ℤ) := by
+    have : (quickDig C e00 e01 e02 n0 n1 n2 j : ℤ) < ((2 ^ 320 : ℕ) : ℤ) := by
       rw [e, ← hp]
       push_cast at *
       have hn : 0 ≤ |(vt j).1| * (n0 : ℤ) + |(vt j).2.1| * n1 + |(vt j).2.2| * n2 := by positivity
@@ -436,12 +434,12 @@ theorem quick_bit (q e00 e01 e02 : ℤ) (n0 n1 n2 : ℕ)
   rw [quickV_eq, testBit_packN hdig] at hb
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
   obtain ⟨-, hb⟩ := hb
-  have h1 : (640 * t + 639) / 640 = t := by omega
-  have h2 : (640 * t + 639) % 640 = 639 := by omega
+  have h1 : (320 * t + 319) / 320 = t := by omega
+  have h2 : (320 * t + 319) % 320 = 319 := by omega
   rw [h1, h2, testBit_top (hdig t ht)] at hb
   simp only [decide_eq_true_eq] at hb
   have e := quickDig_int C e00 e01 e02 n0 n1 n2 hC ht
-  have hb' : ((2 ^ 639 : ℕ) : ℤ) ≤ (quickDig C e00 e01 e02 n0 n1 n2 t : ℤ) := by exact_mod_cast hb
+  have hb' : ((2 ^ 319 : ℕ) : ℤ) ≤ (quickDig C e00 e01 e02 n0 n1 n2 t : ℤ) := by exact_mod_cast hb
   rw [e, ← hBT] at hb'
   simp only [C, p2] at hb'
   push_cast at hb' ⊢
@@ -494,34 +492,25 @@ theorem ints :
 
 /-- The error scale: `err ≤ F_T` at a point gives the per-vertex hypothesis of `gap_core`. -/
 theorem err_scale {sc : ℕ} {Y : ℝ} (j : ℕ)
-    (h : ((128 * chartKI j * ((w0.natAbs : ℤ) + w1.natAbs) * p2 (sc + 100) : ℤ) : ℝ) ≤
-      2 ^ sc * 2 ^ 160 * Y) :
+    (h : ((128 * chartKI j * ((w0.natAbs : ℤ) + w1.natAbs) * p2 (sc + 20) : ℤ) : ℝ) ≤
+      2 ^ sc * 2 ^ 80 * Y) :
     128 * kapJ j * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤ Y := by
-  have hp : ((p2 (sc + 100) : ℤ) : ℝ) = 2 ^ sc * 2 ^ 160 * (1 / 2 ^ 60) := by
-    rw [p2_cast, pow_add, show (2 : ℝ) ^ 160 = 2 ^ 100 * 2 ^ 60 by norm_num]; field_simp
+  have hp : ((p2 (sc + 20) : ℤ) : ℝ) = 2 ^ sc * 2 ^ 80 * (1 / 2 ^ 60) := by
+    rw [p2_cast, pow_add, show (2 : ℝ) ^ 80 = 2 ^ 20 * 2 ^ 60 by norm_num]; field_simp
   push_cast [hp] at h
-  have hpos : (0 : ℝ) < 2 ^ sc * 2 ^ 160 := by positivity
-  rw [show (128 : ℝ) * (chartKI j : ℝ) * (|(w0 : ℝ)| + |(w1 : ℝ)|) * (2 ^ sc * 2 ^ 160 * (1 / 2 ^ 60)) =
-    2 ^ sc * 2 ^ 160 * (128 * kapJ j * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|)) by
+  have hpos : (0 : ℝ) < 2 ^ sc * 2 ^ 80 := by positivity
+  rw [show (128 : ℝ) * (chartKI j : ℝ) * (|(w0 : ℝ)| + |(w1 : ℝ)|) * (2 ^ sc * 2 ^ 80 * (1 / 2 ^ 60)) =
+    2 ^ sc * 2 ^ 80 * (128 * kapJ j * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|)) by
       simp only [kapJ]; ring] at h
   exact le_of_mul_le_mul_left h hpos
 
 /-- The per-vertex hypothesis of `gap_core` at box point `t`. -/
 def G1 (t : Fin 5 → ℝ) (tt : ℕ) : Prop :=
-  128 * kapJ b.chart * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤
-    cayleyDenom (kpt b t 1) (-kpt b t 0) 0 * kapJ b.chart *
-      cayleyDenom (rOf (kblow b.chart) b.face (kpt b t) 0) (rOf (kblow b.chart) b.face (kpt b t) 1)
-        (rOf (kblow b.chart) b.face (kpt b t) 2) *
-      (lin w0 w1 ((outerRot (kpt b t 0) (kpt b t 1) * Qm b.chart (rOf (kblow b.chart) b.face (kpt b t)))
-          *ᵥ sR S) - lin w0 w1 (outerRot (kpt b t 0) (kpt b t 1) *ᵥ vR tt))
+  gapMargin b.chart w0 w1 ≤ scaledGap b.chart b.face (kpt b t) w0 w1 (sR S) (vR tt)
 
 /-- The paired hypothesis of `gap_core`. -/
 def G2 (t : Fin 5 → ℝ) : Prop :=
-  128 * kapJ b.chart * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤
-    2 * lin w0 w1 (NoR (kpt b t) *ᵥ (chartMR b.chart *ᵥ
-      (crossR (faceR b.face (kpt b t 2) (kpt b t 3)) (sR S) +
-        kpt b t 4 • crossR (faceR b.face (kpt b t 2) (kpt b t 3))
-          (crossR (faceR b.face (kpt b t 2) (kpt b t 3)) (sR S)))))
+  gapMargin b.chart w0 w1 ≤ dividedGap b.chart b.face (kpt b t) w0 w1 (sR S)
 
 theorem G1_of (hj : b.chart < 5) (t : Fin 5 → ℝ) (tt : ℕ)
     (h : (gErr b w0 w1 : ℝ) ≤ (Fp b S w0 w1 (vt tt)).ev t) : G1 b S w0 w1 t tt := by
@@ -546,7 +535,7 @@ theorem full_G1 (hj : b.chart < 5) (hf : b.face < 6) (hn : gapNrmOK b S w0 w1 = 
     have : ((gErr b w0 w1 : ℤ) : ℝ) ≤ ((pLower ((Fp b S w0 w1 (vt tt)).ev pXv) : ℤ) : ℝ) := by
       rw [← e]; exact_mod_cast hfull'
     exact this.trans hl
-  · have hr := (bern_room (nrm_all390 b S w0 w1 hn (vt tt) (vt_bound tt htt)).2.2.2.2.1).1
+  · have hr := (bern_room (nrm_all_gap b S w0 w1 hn (vt tt) (vt_bound tt htt)).2.2.2.2.1).1
     rw [e] at hfull
     exact bernGE_le hfit hr hfull ht
 
@@ -569,7 +558,7 @@ theorem pair_G2 (hj : b.chart < 5) (hf : b.face < 6) (hbl : b.chart = 0 ∨ b.ch
       linarith
     · have hfit2 : L3.Fits (PE.mul (PE.c 2) (Lp b S w0 w1)) := fun i => by
         have := hfit i; simp only [PE.deg, zero_add]; exact this
-      have hr := (bern_room (nrm_all390 b S w0 w1 hn (0, 0, 0) (by decide)).2.2.2.2.2).2
+      have hr := (bern_room (nrm_all_gap b S w0 w1 hn (0, 0, 0) (by decide)).2.2.2.2.2).2
       have hn2 : (PE.mul (PE.c 2) (Lp b S w0 w1)).nrm = 2 * (Lp b S w0 w1).nrm := rfl
       have hev2 : (PE.mul (PE.c 2) (Lp b S w0 w1)).ev pXv = Int.mul 2 (gL (pGapData b S w0 w1)) := by
         rw [e]; rfl
@@ -580,43 +569,18 @@ theorem pair_G2 (hj : b.chart < 5) (hf : b.face < 6) (hbl : b.chart = 0 ∨ b.ch
   exact err_scale w0 w1 b.chart h1
 
 
-
-
-
-
-
-
-
-
-
-
 theorem Fp_split (T : ℤ × ℤ × ℤ) (t : Fin 5 → ℝ) :
     (Fp b S w0 w1 T).ev t = (Ap b S w0 w1).ev t - ((T.1 : ℝ) * (Ep0 b S w0 w1).ev t +
       (T.2.1 : ℝ) * (Ep1 b S w0 w1).ev t + (T.2.2 : ℝ) * (Ep2 b S w0 w1).ev t) := by
   simp only [Fp, xp, Ep0, Ep1, Ep2, PE.ev]; ring
 
 theorem quick_G1 (hj : b.chart < 5) (hf : b.face < 6) (hn : gapNrmOK b S w0 w1 = true)
-    {tt : ℕ} (htt : tt < 90)
-    (hC : 0 ≤ p2 639 + quickQ b S w0 w1 - p2 170 *
-      ((((quickE b S w0 w1).1.c0.natAbs : ℤ) + (quickE b S w0 w1).2.1.c0.natAbs +
-        (quickE b S w0 w1).2.2.c0.natAbs) + (((quickE b S w0 w1).1.abs : ℤ) +
-        (quickE b S w0 w1).2.1.abs + (quickE b S w0 w1).2.2.abs)))
-    (hC2 : p2 639 + quickQ b S w0 w1 - p2 170 *
-      ((((quickE b S w0 w1).1.c0.natAbs : ℤ) + (quickE b S w0 w1).2.1.c0.natAbs +
-        (quickE b S w0 w1).2.2.c0.natAbs) + (((quickE b S w0 w1).1.abs : ℤ) +
-        (quickE b S w0 w1).2.1.abs + (quickE b S w0 w1).2.2.abs)) +
-      2 * p2 170 * ((((quickE b S w0 w1).1.c0.natAbs : ℤ) + (quickE b S w0 w1).2.1.c0.natAbs +
-        (quickE b S w0 w1).2.2.c0.natAbs) + (((quickE b S w0 w1).1.abs : ℤ) +
-        (quickE b S w0 w1).2.1.abs + (quickE b S w0 w1).2.2.abs)) < p2 640)
-    (hb : (quickV (p2 639 + quickQ b S w0 w1 - p2 170 *
-      ((((quickE b S w0 w1).1.c0.natAbs : ℤ) + (quickE b S w0 w1).2.1.c0.natAbs +
-        (quickE b S w0 w1).2.2.c0.natAbs) + (((quickE b S w0 w1).1.abs : ℤ) +
-        (quickE b S w0 w1).2.1.abs + (quickE b S w0 w1).2.2.abs)))
-      (quickE b S w0 w1).1.c0 (quickE b S w0 w1).2.1.c0 (quickE b S w0 w1).2.2.c0
-      (quickE b S w0 w1).1.abs (quickE b S w0 w1).2.1.abs
-      (quickE b S w0 w1).2.2.abs).testBit (640 * tt + 639) = true)
+    {tt : ℕ}
+    (hq : let (E0, E1, E2) := quickE b S w0 w1
+          let T := vt tt
+          0 ≤ quickQ b S w0 w1 - (T.1 * E0.c0 + T.2.1 * E1.c0 + T.2.2 * E2.c0) -
+            (T.1.natAbs * E0.abs + T.2.1.natAbs * E1.abs + T.2.2.natAbs * E2.abs : ℕ))
     {t : Fin 5 → ℝ} (ht : ∀ i, |t i| ≤ 1) : G1 b S w0 w1 t tt := by
-  have hq := quick_bit _ _ _ _ _ _ _ hC hC2 htt hb
   obtain ⟨fA, fE0, fE1, fE2, -, -⟩ := fits_all b S w0 w1 hj hf (0, 0, 0)
   obtain ⟨nA, nE0, nE1, nE2, -, -⟩ := nrm_all b S w0 w1 hn (0, 0, 0) (by decide)
   obtain ⟨iA, -, i0, i1, i2, -⟩ := ints b S w0 w1
@@ -650,57 +614,12 @@ theorem vtestG_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (pr : Option
     · exact Or.inl (full_G1 b S w0 w1 hj hf hn htt (Bool.and_eq_true_iff.1 h1).2 ht)
   · exact Or.inl (full_G1 b S w0 w1 hj hf hn htt h ht)
 
-theorem vt_lt_BT {t : ℕ} (ht : t < 90) :
-    |(vt t).1| < (BT : ℤ) ∧ |(vt t).2.1| < (BT : ℤ) ∧ |(vt t).2.2| < (BT : ℤ) := by
-  obtain ⟨b1, b2, b3⟩ := vt_bound t ht
-  have hB : (2 : ℕ) ^ 161 ≤ BT := by unfold BT; exact Nat.pow_le_pow_right (by norm_num) (by norm_num)
-  refine ⟨?_, ?_, ?_⟩ <;> rw [← Int.natCast_natAbs] <;> exact_mod_cast lt_of_lt_of_le ‹_› hB
-
-theorem slot_vals {t : ℕ} (ht : t < 90) :
-    slot tpx t - ((2 ^ 170 : ℕ) : ℤ) = (vt t).1 ∧ slot tpy t - ((2 ^ 170 : ℕ) : ℤ) = (vt t).2.1 ∧
-      slot tpz t - ((2 ^ 170 : ℕ) : ℤ) = (vt t).2.2 := by
-  obtain ⟨b1, b2, b3⟩ := vt_lt_BT ht
-  have hd : ∀ (f : ℕ → ℤ), (∀ j < 90, |f j| < (BT : ℤ)) →
-      ∀ j < 90, (fun t => (f t + BT).toNat) j < 2 ^ 640 := by
-    intro f hf j hj
-    have := abs_lt.1 (hf j hj)
-    have h2 : ((BT : ℕ) : ℤ) * 2 < ((2 ^ 640 : ℕ) : ℤ) := by
-      have : BT * 2 < 2 ^ 640 := by
-        unfold BT; rw [← pow_succ]; exact Nat.pow_lt_pow_right (by norm_num) (by norm_num)
-      exact_mod_cast this
-    simp only; omega
-  have hx := hd (fun t => (vt t).1) (fun j hj => (vt_lt_BT hj).1)
-  have hy := hd (fun t => (vt t).2.1) (fun j hj => (vt_lt_BT hj).2.1)
-  have hz := hd (fun t => (vt t).2.2) (fun j hj => (vt_lt_BT hj).2.2)
-  rw [tpx_eq, tpy_eq, tpz_eq, slot_eq hx ht, slot_eq hy ht, slot_eq hz ht]
-  have hBT : ((2 ^ 170 : ℕ) : ℤ) = BT := by simp [BT]
-  rw [hBT]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [Int.toNat_of_nonneg (by linarith [(abs_lt.1 b1).1])]; ring
-  · rw [Int.toNat_of_nonneg (by linarith [(abs_lt.1 b2).1])]; ring
-  · rw [Int.toNat_of_nonneg (by linarith [(abs_lt.1 b3).1])]; ring
-
-theorem vS_eq {s : ℕ} (hs : s < 90) : vS s = vt s := by
-  obtain ⟨h1, h2, h3⟩ := slot_vals hs
-  simp only [vS, h1, h2, h3]
-
-theorem vtxIdx_all {P : ℕ × (ℤ × ℤ × ℤ) × (ℤ × ℤ × ℤ) → Bool} (h : vtxIdx.all P = true)
-    {t : ℕ} (ht : t < 90) :
-    P (t, vt t, (((vt t).1.natAbs : ℤ), ((vt t).2.1.natAbs : ℤ), ((vt t).2.2.natAbs : ℤ))) = true := by
-  have hlen : vtxI.length = 90 := by decide +kernel
-  rw [List.all_eq_true] at h
-  apply h
-  have hl : t < vtxIdx.length := by simp [vtxIdx, hlen, ht]
-  have := List.getElem_mem hl
-  convert this using 1
-  simp [vtxIdx, vt, List.getD_eq_getElem?_getD, hlen, ht]
-
 /-- A passing gap test for the inner point `S`: at every box point, each outer vertex is
 beaten in the direction `(w0, w1)`, or it is the paired vertex and the paired test passes. -/
 theorem pGapPt_vertex (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.length = 5)
     (hlh : b.h.length = 5) (hmag : ∀ i : Fin 5, |b.c.getD i 0| + |b.h.getD i 0| ≤ 2 * 2 ^ b.K)
     {pr : Option ℕ} {S : ℤ × ℤ × ℤ}
-    (bv : S.1.natAbs ≤ 2 ^ 161 ∧ S.2.1.natAbs ≤ 2 ^ 161 ∧ S.2.2.natAbs ≤ 2 ^ 161)
+    (bv : S.1.natAbs ≤ 2 ^ 81 ∧ S.2.1.natAbs ≤ 2 ^ 81 ∧ S.2.2.natAbs ≤ 2 ^ 81)
     {w0 w1 : ℤ} (h : pGapPt b pr S w0 w1 = true) :
     (w0 ≠ 0 ∨ w1 ≠ 0) ∧ gapNrmOK b S w0 w1 = true ∧
       ∀ tt < 90, ∀ t : Fin 5 → ℝ, (∀ i, |t i| ≤ 1) →
@@ -710,27 +629,18 @@ theorem pGapPt_vertex (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.
   obtain ⟨⟨hw, hn⟩, hrest⟩ := h
   have hn' : gapNrmOK b S w0 w1 = true := gapNrmOK_box b hj hf hlc hlh hmag bv hn
   refine ⟨hw, hn', fun tt htt t ht => ?_⟩
-  split_ifs at hrest with hpk
+  have htest := vtxSplit_sound _ 8 0 90 _ hrest tt htt
+  simp only [zero_add, vS_eq tt htt] at htest
+  by_cases hbit : vtestG b pr S w0 w1 tt (vt tt).1 (vt tt).2.1 (vt tt).2.2 = true
+  · exact vtestG_sound b hj hf pr S w0 w1 hn' htt hbit ht
+  -- Any vertex that failed the individual test must have passed the quick test.
+  have hquick := mt htest hbit
+  split_ifs at hquick with hpk
   · simp only [decide_eq_true_eq] at hpk
-    obtain ⟨hC, hC2⟩ := hpk
-    set V := (quickV (p2 639 + quickQ b S w0 w1 - p2 170 *
-        ((((quickE b S w0 w1).1.c0.natAbs : ℤ) + (quickE b S w0 w1).2.1.c0.natAbs +
-          (quickE b S w0 w1).2.2.c0.natAbs) + (((quickE b S w0 w1).1.abs : ℤ) +
-          (quickE b S w0 w1).2.1.abs + (quickE b S w0 w1).2.2.abs)))
-        (quickE b S w0 w1).1.c0 (quickE b S w0 w1).2.1.c0 (quickE b S w0 w1).2.2.c0
-        (quickE b S w0 w1).1.abs (quickE b S w0 w1).2.1.abs
-        (quickE b S w0 w1).2.2.abs) with hV
-    by_cases hbit : V.testBit (640 * tt + 639) = true
-    · exact Or.inl (quick_G1 b S w0 w1 hj hf hn' htt hC hC2 hbit ht)
-    · have hf' : (Nat.xor signT (Nat.land V signT)).testBit (640 * tt + 639) = true := by
-        rw [testBit_fails V htt]; simpa using hbit
-      have hv := vtxSplit_sound _ 8 0 90 _ hrest tt htt hf'
-      simp only [zero_add] at hv
-      obtain ⟨sx, sy, sz⟩ := slot_vals htt
-      rw [sx, sy, sz] at hv
-      exact vtestG_sound b hj hf pr S w0 w1 hn' htt hv ht
-  · have hv := vtxIdx_all hrest htt
-    exact vtestG_sound b hj hf pr S w0 w1 hn' htt hv ht
+    rw [testBit_fails _ htt] at hquick
+    have hq := quick_bit _ _ _ _ _ _ _ hpk.1 hpk.2 htt (by simpa using hquick)
+    exact Or.inl (quick_G1 b S w0 w1 hj hf hn' hq ht)
+  · exact False.elim (hquick (testBit_signT htt))
 
 /-- **Soundness of a kernel gap leaf.** -/
 theorem pGapOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.length = 5)
@@ -742,18 +652,19 @@ theorem pGapOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.l
       (outerRot (kpt b t 0) (kpt b t 1) * Qm b.chart (rOf (kblow b.chart) b.face (kpt b t))) := by
   unfold pGapOK at h
   split_ifs at h with hs
-  rw [vS_eq hs] at h
+  rw [vS_eq s hs] at h
   have bv := vt_bound s hs
   obtain ⟨hw, hn, hv⟩ := pGapPt_vertex b hj hf hlc hlh hmag ⟨bv.1.le, bv.2.1.le, bv.2.2.le⟩ h
-  apply gap_core b.chart b.face hj (kpt b t) hpt s hs w0 w1 hw (vR s) (vR_err hs) vR
-    (fun tt htt => vR_err htt)
+  apply gap_core b.chart b.face hj (kpt b t) hpt _ (exactVertex_mem_hull (vIdx s))
+    w0 w1 hw (vR s) (vR_err hs) vR (fun tt htt => vR_err htt)
   intro tt htt
   rcases hv tt htt t ht with h1 | ⟨hp, hpo⟩
   · exact Or.inl h1
   · have hbl : b.chart = 0 ∨ b.chart = 4 := by
       by_contra hc; simp [gPair, hc] at hp
     have hpr : pairOf b.chart s = some tt := by simpa [gPair, hbl, kPair] using hp
-    exact Or.inr ⟨hbl, hpr, pair_G2 b (vt s) w0 w1 hj hf hbl hn hpo ht⟩
+    exact Or.inr ⟨by simpa [kblow] using hbl, pairOf_eq hs hpr,
+      pair_G2 b (vt s) w0 w1 hj hf hbl hn hpo ht⟩
 
 /-! ## Blended gap leaves -/
 
@@ -761,55 +672,34 @@ theorem blendS_eq {a c : ℕ} (ha : a < 90) (hc : c < 90) (k : ℕ) :
     blendS a c k = ((((8 - k : ℕ) : ℤ) * (vt a).1 + (k : ℤ) * (vt c).1) / 8,
       (((8 - k : ℕ) : ℤ) * (vt a).2.1 + (k : ℤ) * (vt c).2.1) / 8,
       (((8 - k : ℕ) : ℤ) * (vt a).2.2 + (k : ℤ) * (vt c).2.2) / 8) := by
-  simp only [blendS, vS_eq ha, vS_eq hc]; rfl
+  simp only [blendS, vS_eq a ha, vS_eq c hc]; rfl
 
-theorem blend_natAbs {x y : ℤ} {k : ℕ} (hk : k ≤ 8) (hx : x.natAbs < 2 ^ 161)
-    (hy : y.natAbs < 2 ^ 161) :
-    ((((8 - k : ℕ) : ℤ) * x + (k : ℤ) * y) / 8).natAbs ≤ 2 ^ 161 := by
-  generalize (2 : ℕ) ^ 161 = P at *
+theorem blend_natAbs {x y : ℤ} {k : ℕ} (hk : k ≤ 8) (hx : x.natAbs < 2 ^ 81)
+    (hy : y.natAbs < 2 ^ 81) :
+    ((((8 - k : ℕ) : ℤ) * x + (k : ℤ) * y) / 8).natAbs ≤ 2 ^ 81 := by
+  generalize (2 : ℕ) ^ 81 = P at *
   interval_cases k <;> omega
 
-/-- A rounded blend of two approximated numbers approximates the blend. -/
-theorem blend_real {x y : ℝ} {A C : ℤ} {k : ℕ} (hk : k ≤ 8)
-    (hx : |x - (A : ℝ) / 2 ^ 160| ≤ 1 / 2 ^ 60) (hy : |y - (C : ℝ) / 2 ^ 160| ≤ 1 / 2 ^ 60) :
+/-- The three spare bits in every vertex coordinate make division by eight exact.
+The error of the blend is just a convex combination of the endpoint errors. -/
+theorem blend_real {x y : ℝ} {A C : ℤ} {k : ℕ} (hk : k ≤ 8) (ha : 8 ∣ A) (hc : 8 ∣ C)
+    (hx : |x - (A : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 60) (hy : |y - (C : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 60) :
     |((1 - (k : ℝ) / 8) * x + (k : ℝ) / 8 * y) -
-      (((((8 - k : ℕ) : ℤ) * A + (k : ℤ) * C) / 8 : ℤ) : ℝ) / 2 ^ 160| ≤
-        5 / 4 * (1 / 2 ^ 60) := by
-  set N : ℤ := ((8 - k : ℕ) : ℤ) * A + (k : ℤ) * C with hN
-  set m : ℤ := N / 8 with hm
-  have h1 : 8 * m ≤ N := by omega
-  have h2 : N < 8 * m + 8 := by omega
-  have hNr : (N : ℝ) = (8 - (k : ℝ)) * A + k * C := by
-    rw [hN]; push_cast [Nat.cast_sub hk]; ring
-  have h1r : (8 * m : ℝ) ≤ N := by exact_mod_cast h1
-  have h2r : (N : ℝ) < 8 * m + 8 := by exact_mod_cast h2
-  have hk0 : (0 : ℝ) ≤ k := Nat.cast_nonneg k
-  have hk8 : (k : ℝ) ≤ 8 := by exact_mod_cast hk
-  have hDbig : (1 : ℝ) / 2 ^ 160 ≤ 1 / 4 * (1 / 2 ^ 60) := by norm_num
-  have hDpos : (0 : ℝ) < 2 ^ 160 := by positivity
-  generalize (2 : ℝ) ^ 160 = D at *
-  have hε : (0 : ℝ) < 1 / 2 ^ 60 := by positivity
-  generalize (1 : ℝ) / 2 ^ 60 = ε at *
-  obtain ⟨hx1, hx2⟩ := abs_le.1 hx
-  obtain ⟨hy1, hy2⟩ := abs_le.1 hy
-  have key : (1 - (k : ℝ) / 8) * x + (k : ℝ) / 8 * y - (m : ℝ) / D =
-      (1 - (k : ℝ) / 8) * (x - A / D) + (k : ℝ) / 8 * (y - C / D) + ((N : ℝ) / 8 - m) / D := by
-    rw [hNr]; field_simp; ring
-  have hr0 : 0 ≤ ((N : ℝ) / 8 - m) / D := div_nonneg (by linarith) hDpos.le
-  have hr1 : ((N : ℝ) / 8 - m) / D ≤ 1 / D :=
-    div_le_div_of_nonneg_right (by linarith) hDpos.le
-  have hl : (0 : ℝ) ≤ 1 - (k : ℝ) / 8 := by linarith
-  have hl' : (0 : ℝ) ≤ (k : ℝ) / 8 := by positivity
-  have p1 := mul_le_mul_of_nonneg_left hx2 hl
-  have p2 := mul_le_mul_of_nonneg_left hx1 hl
-  have q1 := mul_le_mul_of_nonneg_left hy2 hl'
-  have q2 := mul_le_mul_of_nonneg_left hy1 hl'
-  rw [key, abs_le]
-  constructor <;> nlinarith
+      (((((8 - k : ℕ) : ℤ) * A + (k : ℤ) * C) / 8 : ℤ) : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 60 := by
+  have hd : (8 : ℤ) ∣ ((8 - k : ℕ) : ℤ) * A + (k : ℤ) * C :=
+    dvd_add (dvd_mul_of_dvd_right ha _) (dvd_mul_of_dvd_right hc _)
+  rw [Int.cast_div hd (by norm_num)]
+  push_cast [Nat.cast_sub hk]
+  have hk' : (k : ℝ) ≤ 8 := by exact_mod_cast hk
+  have h := (convex_Icc (-(1 / 2 ^ 60 : ℝ)) (1 / 2 ^ 60)) (abs_le.mp hx) (abs_le.mp hy)
+    (a := 1 - (k : ℝ) / 8) (b := (k : ℝ) / 8) (by linarith) (by positivity) (by ring)
+  rw [abs_le]
+  simp only [Set.mem_Icc, smul_eq_mul] at h
+  constructor <;> linarith
 
 theorem blendS_bound {a c k : ℕ} (ha : a < 90) (hc : c < 90) (hk : k ≤ 8) :
-    (blendS a c k).1.natAbs ≤ 2 ^ 161 ∧ (blendS a c k).2.1.natAbs ≤ 2 ^ 161 ∧
-      (blendS a c k).2.2.natAbs ≤ 2 ^ 161 := by
+    (blendS a c k).1.natAbs ≤ 2 ^ 81 ∧ (blendS a c k).2.1.natAbs ≤ 2 ^ 81 ∧
+      (blendS a c k).2.2.natAbs ≤ 2 ^ 81 := by
   obtain ⟨a1, a2, a3⟩ := vt_bound a ha
   obtain ⟨c1, c2, c3⟩ := vt_bound c hc
   rw [blendS_eq ha hc]
@@ -817,15 +707,17 @@ theorem blendS_bound {a c k : ℕ} (ha : a < 90) (hc : c < 90) (hk : k ≤ 8) :
 
 theorem blendS_err {a c k : ℕ} (ha : a < 90) (hc : c < 90) (hk : k ≤ 8) (i : Fin 3) :
     |(((1 - (k : ℝ) / 8) • vtx a + ((k : ℝ) / 8) • vtx c) - sR (blendS a c k)) i| ≤
-      5 / 4 * (1 / 2 ^ 60) := by
+      1 / 2 ^ 60 := by
   have ea := vR_err ha i
   have ec := vR_err hc i
   rw [blendS_eq ha hc]
   simp only [Pi.sub_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul, vR, sR] at ea ec ⊢
+  have hd (t : ℕ) : 8 ∣ (vt t).1 ∧ 8 ∣ (vt t).2.1 ∧ 8 ∣ (vt t).2.2 :=
+    ⟨dvd_mul_right _ _, dvd_mul_right _ _, dvd_mul_right _ _⟩
   fin_cases i
-  · exact blend_real hk ea ec
-  · exact blend_real hk ea ec
-  · exact blend_real hk ea ec
+  · exact blend_real hk (hd a).1 (hd c).1 ea ec
+  · exact blend_real hk (hd a).2.1 (hd c).2.1 ea ec
+  · exact blend_real hk (hd a).2.2 (hd c).2.2 ea ec
 
 /-- **Soundness of a blended gap leaf.** -/
 theorem pBlendOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c.length = 5)
@@ -843,11 +735,15 @@ theorem pBlendOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (hlc : b.c
   have hk1 : (k : ℝ) / 8 ≤ 1 := by
     have : (k : ℝ) ≤ 8 := by exact_mod_cast hk
     linarith
-  apply gap_core_blend b.chart b.face (kpt b t) hpt a c ((k : ℝ) / 8) hk0 hk1 w0 w1 hw
+  have hmem : (1 - (k : ℝ) / 8) • exactVertex (vIdx a) +
+      ((k : ℝ) / 8) • exactVertex (vIdx c) ∈ exactHull :=
+    (convex_convexHull ℝ _) (exactVertex_mem_hull _) (exactVertex_mem_hull _)
+      (sub_nonneg.mpr hk1) hk0 (sub_add_cancel _ _)
+  apply gap_core b.chart b.face hj (kpt b t) hpt _ hmem w0 w1 hw
     (sR (blendS a c k)) (blendS_err ha hc hk) vR (fun tt htt => vR_err htt)
   intro tt htt
   rcases hv tt htt t ht with h1 | ⟨hp, -⟩
-  · exact h1
+  · exact Or.inl h1
   · cases hp
 
 end Cayley

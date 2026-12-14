@@ -18,7 +18,7 @@ bit is the sign, and a horizontal sum of slots is a remainder modulo `2^W - 1`.
 namespace Cayley.Checker
 
 /-- Slot width in bits. -/
-def PW : Nat := 400
+def PW : Nat := 288
 
 /-- `2^PW - 1`. -/
 def pM : Nat := 2 ^ PW - 1
@@ -123,7 +123,7 @@ def bern3 (N : Nat) : Nat := baxis 4 (baxis 3 (baxis 2 (baxis 1 (baxis 0 N))))
 def bernGE (P m : Int) : Bool :=
   let N : Nat := bern3 (Int.toNat (Int.add P (Nat.mul (2 ^ (PW - 1)) onesL3 : Nat)))
   let N' : Nat := Int.toNat (Int.sub (N : Int) (Int.mul (onesL3 : Int) m))
-  Nat.blt m.natAbs (2 ^ 390) && Nat.beq (Nat.land (Nat.shiftRight N' (PW - 1)) onesL3) onesL3
+  Nat.blt m.natAbs (2 ^ 278) && Nat.beq (Nat.land (Nat.shiftRight N' (PW - 1)) onesL3) onesL3
 
 /-- The per-box polynomials of a gap leaf, over any arithmetic: `α₀, α₁, α₂` (outer rows,
 weighted by `w`), `β = M N(r) S`, `κD`, and the paired inner vector `L` (blown-up charts). -/
@@ -229,12 +229,12 @@ def pGapData (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : GData Int :=
   gapGen Int.add Int.sub Int.mul (fun z => z) (fun i => pX i.val) b S w0 w1
 
 /-- The norm guard of a gap leaf: the box scale and the direction are small enough that the
-coefficient norms of every polynomial the leaf decodes stay below `2^390` (proved once, on the
+coefficient norms of every polynomial the leaf decodes stay below `2^278` (proved once, on the
 worst box, in `Cayley.gapNrmOK_worst`). -/
 def nrmOK (b : Box) (w0 w1 : Int) : Bool :=
   Nat.ble b.K 16 && Nat.ble w0.natAbs 1024 && Nat.ble w1.natAbs 1024
 
-/-- Scale exponents of `A` and of `L` beyond `2^160`. -/
+/-- Scale exponents of `A` and of `L` beyond `2^80`. -/
 def gapSc (b : Box) : Nat := if b.chart = 0 ∨ b.chart = 4 then 6 * b.K else 4 * b.K
 def gapScL (b : Box) : Nat := 5 * b.K
 
@@ -242,9 +242,9 @@ def gapScL (b : Box) : Nat := 5 * b.K
 
 /-- The error allowance of a gap leaf (for `A`) and of the paired test (for `L`). -/
 def gErr (b : Box) (w0 w1 : Int) : Int :=
-  128 * chartKI b.chart * ((w0.natAbs : Int) + w1.natAbs) * p2 (gapSc b + 100)
+  128 * chartKI b.chart * ((w0.natAbs : Int) + w1.natAbs) * p2 (gapSc b + 20)
 def gErrL (b : Box) (w0 w1 : Int) : Int :=
-  128 * chartKI b.chart * ((w0.natAbs : Int) + w1.natAbs) * p2 (gapScL b + 100)
+  128 * chartKI b.chart * ((w0.natAbs : Int) + w1.natAbs) * p2 (gapScL b + 20)
 
 /-- `A = Σ αₖ βₖ`, `L = Σ αₖ Lₖ`, `Eₖ = αₖ κD`, `F_T = A − (Σ Tₖ αₖ) κD`. -/
 def gA (g : GData Int) : Int := Int.add (Int.add (Int.mul g.a0 g.b0) (Int.mul g.a1 g.b1)) (Int.mul g.a2 g.b2)
@@ -273,7 +273,7 @@ def vtestG (b : Box) (pr : Option Nat) (S : Int × Int × Int) (w0 w1 : Int) (t 
 
 /-- Vertex `s`, read from the packed tables (cheaper in the kernel than indexing `vtxI`). -/
 def vS (s : Nat) : Int × Int × Int :=
-  (slot tpx s - (2 ^ 170 : Nat), slot tpy s - (2 ^ 170 : Nat), slot tpz s - (2 ^ 170 : Nat))
+  (slot tpx s - (2 ^ 90 : Nat), slot tpy s - (2 ^ 90 : Nat), slot tpz s - (2 ^ 90 : Nat))
 
 /-- The quick test's constant part `c₀(A) − slack(A) − err`, and the statistics of `Eₖ`. -/
 def quickQ (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : Int :=
@@ -283,32 +283,34 @@ def quickE (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : PStats × PStats ×
   let g := pGapData b S w0 w1
   (pStats (Int.mul g.a0 g.kd), pStats (Int.mul g.a1 g.kd), pStats (Int.mul g.a2 g.kd))
 
-/-- The packed quick-test number: slot `t` is `2^639 + quick_T` when the packing bounds hold. -/
+/-- The packed quick-test number: slot `t` is `2^319 + quick_T` when the packing bounds hold. -/
 def quickV (C e00 e01 e02 : Int) (n0 n1 n2 : Nat) : Nat :=
   let tab (e : Int) (tn tp : Nat) : Nat := Nat.mul (if 0 ≤ e then tn else tp) e.natAbs
   Nat.add (Nat.add (Nat.add (Nat.mul onesT C.toNat) (tab e00 tnx tpx))
     (Nat.add (tab e01 tny tpy) (tab e02 tnz tpz)))
     (Nat.add (Nat.mul tax n0) (Nat.add (Nat.mul tay n1) (Nat.mul taz n2)))
 
-/-- The gap test for an inner point `S` (integers over `2^160`): in the direction `(w0, w1)`
+/-- The gap test for an inner point `S` (integers over `2^80`): in the direction `(w0, w1)`
 the point lies beyond every outer vertex, on the whole box. -/
 def pGapPt (b : Box) (pr : Option Nat) (S : Int × Int × Int) (w0 w1 : Int) : Bool :=
   let (E0, E1, E2) := quickE b S w0 w1
   let tot : Int := ((E0.c0.natAbs : Int) + E1.c0.natAbs + E2.c0.natAbs) +
     ((E0.abs : Int) + E1.abs + E2.abs)
-  let C : Int := p2 639 + quickQ b S w0 w1 - p2 170 * tot
-  let packOK : Bool := decide (0 ≤ C) && decide (C + 2 * p2 170 * tot < p2 640)
+  let C : Int := p2 319 + quickQ b S w0 w1 - p2 90 * tot
+  let packOK : Bool := decide (0 ≤ C) && decide (C + 2 * p2 90 * tot < p2 320)
   (w0 != 0 || w1 != 0) && nrmOK b w0 w1 &&
-    if packOK then
-      vtxSplit (fun t tx ty tz _ _ _ => vtestG b pr S w0 w1 t tx ty tz) 8 0 90
-        (Nat.xor signT (Nat.land (quickV C E0.c0 E1.c0 E2.c0 E0.abs E1.abs E2.abs) signT))
-    else vtxIdx.all fun (t, (tx, ty, tz), _) => vtestG b pr S w0 w1 t tx ty tz
+    vtxSplit (fun t =>
+      let (tx, ty, tz) := vS t
+      vtestG b pr S w0 w1 t tx ty tz) 8 0 90
+      (if packOK then
+        Nat.xor signT (Nat.land (quickV C E0.c0 E1.c0 E2.c0 E0.abs E1.abs E2.abs) signT)
+       else signT)
 
 /-- Packed kernel gap leaf: the inner point is vertex `s`. -/
 def pGapOK (b : Box) (s : Nat) (w0 w1 : Int) : Bool :=
   if s < 90 then pGapPt b (gPair b s) (vS s) w0 w1 else false
 
-/-- The point `((8 - k) v_a + k v_c) / 8` on the segment between two vertices, rounded down. -/
+/-- The point `((8 - k) v_a + k v_c) / 8` on the segment between two vertices, exact on the vertex grid. -/
 def blendS (a c k : Nat) : Int × Int × Int :=
   let A := vS a
   let C := vS c
@@ -467,10 +469,10 @@ def qXv (i : Fin 5) : Int := qX i.val
 
 /-- The norm guard of a domain polynomial (the `Nat` instance). -/
 def chartNrmOK (b : Box) (k : Nat) : Bool :=
-  Nat.blt (chartGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b k) (2 ^ 399)
+  Nat.blt (chartGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b k) (2 ^ 287)
 def orbNrmOK (b : Box) (e g a : Nat) : Bool :=
   let P := orbGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b e g a
-  Nat.blt P.1 (2 ^ 399) && Nat.blt P.2 (2 ^ 399)
+  Nat.blt P.1 (2 ^ 287) && Nat.blt P.2 (2 ^ 287)
 
 /-- Kernel chart test: chart `k` beats the box's chart `j` on the whole box. -/
 def pChartOK (b : Box) (k : Nat) : Bool :=

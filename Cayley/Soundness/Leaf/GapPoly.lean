@@ -182,7 +182,7 @@ theorem gapR_L (b : Box) (hj : b.chart < 5) (hbl : b.chart = 0 ∨ b.chart = 4) 
     (w0 w1 : ℤ) (t : Fin 5 → ℝ) :
     let g := gapR b S w0 w1 t
     let c := faceR b.face (kpt b t 2) (kpt b t 3)
-    let v := chartMR b.chart *ᵥ (crossR c (svec S) + kpt b t 4 • crossR c (crossR c (svec S)))
+    let v := chartMR b.chart *ᵥ dividedDisplacement c (kpt b t 4) (svec S)
     g.l0 = ((2 : ℝ) ^ b.K) ^ 3 * v 0 ∧ g.l1 = ((2 : ℝ) ^ b.K) ^ 3 * v 1 ∧
       g.l2 = ((2 : ℝ) ^ b.K) ^ 3 * v 2 := by
   intro g c v
@@ -192,7 +192,7 @@ theorem gapR_L (b : Box) (hj : b.chart < 5) (hbl : b.chart = 0 ∨ b.chart = 4) 
   generalize faceR b.face (kpt b t 2) (kpt b t 3) = fv
   generalize kpt b t 4 = ρ
   generalize (2 : ℝ) ^ b.K = U
-  simp only [mulVec, dotProduct, Fin.sum_univ_three, crossR, Pi.add_apply, Pi.smul_apply,
+  simp only [mulVec, dotProduct, Fin.sum_univ_three, dividedDisplacement_apply, cross_apply, Pi.add_apply, Pi.smul_apply,
     smul_eq_mul, cons_val_zero, cons_val_one, cons_val_two,
     cons_val_fin_one, vecHead, vecTail, Function.comp_apply, Fin.succ_zero_eq_one, Fin.isValue]
   refine ⟨by ring, by ring, by ring⟩
@@ -245,14 +245,14 @@ theorem gapPE_real (b : Box) (S : ℤ × ℤ × ℤ) (w0 w1 : ℤ) (t : Fin 5 �
 def _root_.Cayley.Checker.gapNrm (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : GData Nat :=
   gapGen Nat.add Nat.add Nat.mul Int.natAbs (fun _ => 1) b S w0 w1
 
-/-- Every polynomial the gap test decodes has coefficient norm below `2^390` (room for the
-Bernstein transform; outer vertices have coordinates below `2^161`). -/
+/-- Every polynomial the gap test decodes has coefficient norm below `2^278` (room for the
+Bernstein transform; outer vertices have coordinates below `2^81`). -/
 def _root_.Cayley.Checker.gapNrmOK (b : Box) (S : Int × Int × Int) (w0 w1 : Int) : Bool :=
   let nb := gapNrm b S w0 w1
   let nA := Nat.add (Nat.add (Nat.mul nb.a0 nb.b0) (Nat.mul nb.a1 nb.b1)) (Nat.mul nb.a2 nb.b2)
-  let nX := Nat.mul (2 ^ 161) (Nat.add (Nat.add nb.a0 nb.a1) nb.a2)
-  Nat.blt (Nat.add nA (Nat.mul nX nb.kd)) (2 ^ 390) &&
-    Nat.blt (Nat.add (Nat.add (Nat.mul nb.a0 nb.l0) (Nat.mul nb.a1 nb.l1)) (Nat.mul nb.a2 nb.l2)) (2 ^ 390)
+  let nX := Nat.mul (2 ^ 81) (Nat.add (Nat.add nb.a0 nb.a1) nb.a2)
+  Nat.blt (Nat.add nA (Nat.mul nX nb.kd)) (2 ^ 278) &&
+    Nat.blt (Nat.add (Nat.add (Nat.mul nb.a0 nb.l0) (Nat.mul nb.a1 nb.l1)) (Nat.mul nb.a2 nb.l2)) (2 ^ 278)
 
 theorem gapPE_nrm (b : Box) (S : ℤ × ℤ × ℤ) (w0 w1 : ℤ) (k : Fin 10) :
     ((gapPE b S w0 w1).get k).nrm = (gapNrm b S w0 w1).get k :=

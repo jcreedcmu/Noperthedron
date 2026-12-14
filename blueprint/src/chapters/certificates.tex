@@ -38,7 +38,7 @@ of the box is reduced.
 
 \section{The gap polynomial}
 
-Fix a box in chart $j$, an inner vertex $S$, an outer vertex $T$ and a direction
+Fix a box in chart $j$, an inner point $S \in \PPP$, an outer vertex $T$ and a direction
 $w \in \Z^2 \setminus \{0\}$. The separation criterion
 (Theorem~\ref{thm:separation}) asks for
 \[
@@ -52,7 +52,7 @@ Definition~\ref{def:tau}, after scaling $C_3$ to integers) clears every denomina
 
 \begin{lemma}[Gap polynomial]
 \label{lem:gap_poly}
-\lean{Cayley.gap_identity, Cayley.Fp_real, Cayley.Fp_split}
+\lean{Cayley.scaledGap, Cayley.gap_identity, Cayley.Fp_real, Cayley.Fp_split}
 \leanok
 \uses{def:box, def:cayley, def:outer_rot, def:charts, thm:separation}
 \[
@@ -73,8 +73,8 @@ of $r_0, r_1, r_2$ (or of $s_0, s_1, \rho$ in the blown-up charts, where
 $r = \rho\, c_f(s_0, s_1)$). The product is bilinear in these two groups of variables.
 \end{proof}
 
-The checker uses dyadic approximations $\hat S$, $\hat T$ of the vertices with error
-at most $2^{-60}$ per coordinate (Lemma~\ref{lem:vertex_approx}). The error is absorbed
+The checker uses dyadic approximations $\hat S$, $\hat T$ with error
+at most $2^{-60}$ per coordinate (Lemmas~\ref{lem:vertex_approx} and~\ref{lem:blend_core}). The error is absorbed
 by an explicit allowance $\mathrm{err} = 128\, \kappa_j\, 2^{-60} (|w_0| + |w_1|)$; this
 uses $u^2 + v^2 \le 1$, $|r_i| \le 2$ and the fact that orthogonal matrices do not enlarge
 vectors.
@@ -82,15 +82,16 @@ vectors.
 \section{The blow-up}
 \label{sec:blowup}
 
-In charts 0 and 4 each inner vertex $S$ has a \emph{paired} outer vertex
-$\sigma(S)$: $\sigma(S) = S$ in chart 0, and in chart 4 $\sigma(S) = \tau S$ for the 30
-copies of $C_3$ (Lemma~\ref{lem:tau_pair}). At $r = 0$ the pair has
+In charts 0 and 4 an outer vertex $T$ is \emph{paired} with $S$ if $T = B_j S$.
+The checker uses $\sigma(S) = S$ for every vertex in chart 0 and
+$\sigma(S) = \tau S$ for the 30 copies of $C_3$ in chart 4 (Lemma~\ref{lem:tau_pair}).
+At $r = 0$ the pair has
 $Q_j(0) S = B_j S = \sigma(S)$, so $\mathrm{gap}_{\sigma(S)}$ vanishes identically on
 $\rho = 0$, and no box touching $\rho = 0$ can have a positive lower bound for it.
 
 \begin{lemma}[Blow-up identity]
 \label{lem:blowup_identity}
-\lean{Cayley.num_sub_denom, Cayley.Lp_real}
+\lean{Cayley.dividedGap, Cayley.cayV_displacement, Cayley.Lp_real}
 \leanok
 \uses{lem:cayley_rodrigues, lem:gap_poly, lem:tau_pair}
 In charts 0 and 4, with $r = \rho\, c$,
@@ -127,22 +128,30 @@ box certificate to handle both alignment and nearby poses.
 
 \begin{theorem}[Gap core]
 \label{thm:gap_core}
-\lean{Cayley.gap_core}
+\lean{Cayley.gapMargin, Cayley.dividedDisplacement_bound, Cayley.gap_core}
 \leanok
 \uses{thm:separation, lem:gap_poly, lem:blowup_identity, lem:vertex_approx}
-Let $X$ be an admissible point of a box in chart $j$, let $S$
-be an inner vertex and $w \ne 0$. Suppose that for every outer vertex $T$, either
+Let $X$ be an admissible point of a box in chart $j$, let $S \in \PPP$, and let
+$w \ne 0$. Suppose $\hat S$ approximates $S$ to within $2^{-60}$ per coordinate.
+Suppose also that for every outer vertex $T$, either
 \[
   \mathrm{err} \le D_o\, \kappa_j\, D_r \bigl(\langle w, s Q_j(r) \hat S\rangle - \langle w, s \hat T\rangle\bigr),
 \]
-or $j \in \{0, 4\}$, $T = \sigma(S)$ and $\mathrm{err} \le 2 \hat L(X)$, where $\hat L$ is $L$
+or $j \in \{0, 4\}$, $T = B_j S$ and $\mathrm{err} \le 2 \hat L(X)$, where $\hat L$ is $L$
 computed with $\hat S$. Then $\bigl(s, s\, Q_j(r)\bigr)$ is not a Rupert pair.
 \end{theorem}
 \begin{proof}
 \leanok
-In both cases the true gap $\mathrm{gap}_T(X)$ is nonnegative once the approximation
-error is accounted for, so the separation criterion (Theorem~\ref{thm:separation})
-applies with the inner vertex $S$ and direction $w$.
+Write $\varepsilon = 2^{-60}$ and $W = |w_0|+|w_1|$. Each rotated point contributes
+at most $2\varepsilon W$ of error to the ordinary gap. Since $D_o \le 2$ and
+$D_r \le 13$, clearing denominators costs at most $104\kappa_j\varepsilon W$.
+
+For the paired test, each cross product with $c$ multiplies the coordinate error
+by at most two. Since $\rho \le 2$, the vector inside the bracket has coordinate
+error at most $(2+2\cdot4)\varepsilon$. Thus the error in $2L$ is at most
+$80\kappa_j\varepsilon W$. The allowance covers both bounds. In the paired case
+multiply the nonnegative $2L$ by $\rho \ge 0$ to recover the cleared gap.
+Now apply Theorem~\ref{thm:separation} to $S$.
 \end{proof}
 
 \section{Gap leaves}
@@ -211,45 +220,39 @@ Linear arithmetic.
 \uses{def:gap_leaf}
 A blended gap leaf names two inner vertices $S_a$, $S_c$, an integer $0 \le k \le 8$ and a
 direction $(w_0, w_1) \ne 0$. Its inner point is
-$\hat S = \lfloor ((8 - k) \hat S_a + k \hat S_c) / 8 \rfloor$, the tabulated point on the
-segment from $S_a$ to $S_c$, rounded down. The leaf passes if the test of
+$\hat S = ((8 - k) \hat S_a + k \hat S_c) / 8$. The division is exact because the
+tabulated coordinates are multiples of eight. The leaf passes if the test of
 Definition~\ref{def:gap_leaf} passes with $\hat S$ in place of the tabulated inner vertex
 and with no paired vertex: every outer vertex must pass the quick test or the full test.
 \end{definition}
 
 \begin{lemma}
 \label{lem:blend_core}
-\lean{Cayley.gap_pt_sep, Cayley.gap_core_blend, Cayley.blendS_err}
+\lean{Cayley.blend_real, Cayley.blendS_err}
 \leanok
-\uses{thm:gap_core, thm:separation, lem:vertex_approx}
-Let $p = (1 - \lambda) S_a + \lambda S_c$ with $0 \le \lambda \le 1$, and let $\hat S$ be
-within $\tfrac54 \cdot 2^{-60}$ of $p$ in every coordinate. If the per-vertex inequality of
-Theorem~\ref{thm:gap_core} holds for $\hat S$ against every outer vertex, then $(s, s\,Q_j(r))$
-is not a Rupert pair.
+\uses{lem:vertex_approx, def:blend_leaf}
+For $\lambda = k/8$, the point $S=(1-\lambda)S_a + \lambda S_c$ belongs to $\PPP$
+and $\hat S$ approximates it to within $2^{-60}$ per coordinate.
 \end{lemma}
 \begin{proof}
 \leanok
-As in Theorem~\ref{thm:gap_core}, the inequality gives
-$\langle w, s T\rangle \le \langle w, s Q_j(r)\, p\rangle$ for every outer vertex $T$; the
-allowance $128$ leaves room for the larger error of $\hat S$. The right side is
-$(1 - \lambda) \langle w, s Q_j(r) S_a\rangle + \lambda \langle w, s Q_j(r) S_c\rangle$, so it
-is at most the larger of the two terms. Hence $S_a$ or $S_c$ lies beyond every outer vertex
-in the direction $w$, and Theorem~\ref{thm:separation} applies to it. The rounded blend of the
-tabulated vertices is within $2^{-60} + 2^{-160}$ of $p$.
+Convexity gives both conclusions. The endpoints belong to $\PPP$, and each
+coordinate of $S-\hat S$ is a convex combination of the corresponding endpoint
+errors in $[-2^{-60},2^{-60}]$.
 \end{proof}
 
 \begin{theorem}
 \label{thm:blend_leaf_sound}
 \lean{Cayley.pBlendOK_sound}
 \leanok
-\uses{def:blend_leaf, lem:blend_core, thm:coef_bound, thm:bern_bound, lem:packed_bounds, lem:norm_guard, lem:quick_test}
+\uses{def:blend_leaf, lem:blend_core, thm:gap_core, thm:coef_bound, thm:bern_bound, lem:packed_bounds, lem:norm_guard, lem:quick_test}
 If a blended gap leaf passes on a box, then no admissible point of the box gives a Rupert
 pair $(s, s\, Q_j(r))$.
 \end{theorem}
 \begin{proof}
 \leanok
-As for Theorem~\ref{thm:gap_leaf_sound}, with Lemma~\ref{lem:blend_core} in place of
-Theorem~\ref{thm:gap_core}. The rounded blend satisfies the same magnitude bound as a
+Apply Theorem~\ref{thm:gap_core} directly to the point $S$ of
+Lemma~\ref{lem:blend_core}. The blend satisfies the same magnitude bound as a
 vertex, so Lemma~\ref{lem:norm_guard} applies.
 \end{proof}
 

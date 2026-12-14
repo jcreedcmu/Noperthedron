@@ -51,7 +51,7 @@ so $|z_k - \hat z_k| \le k\, 2^{-75}$.
 
 \begin{lemma}
 \label{lem:vertex_approx}
-\lean{Cayley.cTab_err, Cayley.vtxZ, Cayley.vertex_approx, Cayley.vt_eq, Cayley.vR_err}
+\lean{Cayley.cTab_err, Cayley.vtxZ, Cayley.vertex_approx, Cayley.vertexCoord_err, Cayley.vS_eq, Cayley.vR_err}
 \leanok
 \uses{lem:trig_table, def:noperthedron}
 Every coordinate of every tabulated vertex is within $2^{-60}$ of the corresponding
@@ -60,10 +60,15 @@ coordinate of the true vertex of $\PPP$.
 \begin{proof}
 \leanok
 The points $C_1, C_2, C_3$ are rational and are rounded to integers $\hat C_i$ over $2^{80}$.
-The checker's vertex table consists of integers over $2^{160}$, and it is exactly
-$\pm \hat R_z(2\pi k/15)\, \hat C_i$ computed from the integer tables (checked by
-evaluation). A vertex is $\pm R_z(2\pi k/15) C_i$; the error of a product of approximations
-is bounded by the sum of the errors, since all factors are bounded by $1$.
+The products $\pm \hat R_z(2\pi k/15)\, \hat C_i$ have denominator $2^{160}$.
+The error of each product of two factors is bounded by the sum of their errors,
+since the factors have absolute value at most $1$. Thus the coordinate error is
+at most $2(2^{-71} + 2^{-80}) \le 2^{-61}$.
+
+The checker rounds each coordinate to the nearest multiple of $2^{-77}$ and
+stores it as an integer over $2^{80}$. The extra error is at most $2^{-78}$,
+so the total is below $2^{-60}$. Each stored integer is divisible by eight,
+which makes the blends in Definition~\ref{def:blend_leaf} exact on this grid.
 \end{proof}
 
 \begin{lemma}

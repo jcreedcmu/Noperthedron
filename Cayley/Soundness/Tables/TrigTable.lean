@@ -18,10 +18,6 @@ namespace Cayley
 
 open Real
 
-/-- The table entries, as integers over `2^80`. -/
-def cosM (k : ℕ) : ℤ := cosTab.getD k 0
-def sinM (k : ℕ) : ℤ := sinTab.getD k 0
-
 /-- The exact point `e^(ikθ₁)`. -/
 noncomputable def zc (k : ℕ) : ℂ := ⟨cos (k * θ₁), sin (k * θ₁)⟩
 

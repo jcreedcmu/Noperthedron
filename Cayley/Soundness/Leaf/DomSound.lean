@@ -232,14 +232,8 @@ theorem pOrbitOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) {e g a : �
   have hε : 0 < ε := by positivity
   have hκ4 := kapJ_ge 4
   have hκj := kapJ_ge b.chart
-  have hDr : 1 ≤ cayleyDenom (r 0) (r 1) (r 2) ∧ cayleyDenom (r 0) (r 1) (r 2) ≤ 13 := by
-    have r0 := hpt.rb 0; have r1 := hpt.rb 1; have r2 := hpt.rb 2
-    rw [abs_le] at r0 r1 r2
-    simp only [cayleyDenom]
-    constructor <;> nlinarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
-  have hDo : 1 ≤ cayleyDenom (kpt b t 1) (-kpt b t 0) 0 ∧ cayleyDenom (kpt b t 1) (-kpt b t 0) 0 ≤ 2 := by
-    simp only [cayleyDenom]
-    constructor <;> nlinarith [hpt.disk, sq_nonneg (kpt b t 0), sq_nonneg (kpt b t 1)]
+  have hDr := hpt.relative_denom
+  have hDo := hpt.outer_denom
   have hB : 0 < betaSc b := by unfold betaSc; split_ifs <;> positivity
   have hK : 0 < K := by
     simp only [K, orbK]
@@ -293,21 +287,9 @@ theorem pOrbitOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) {e g a : �
   set F' := trace ((chartB a)ᵀ * (Y * Q) * gHat g) - (if a = 4 then 1 / 8 else 0)
   have hFF : F' - 9 * ε ≤ Ft := by
     simp only [Ft, F']; linarith [(abs_le.1 happ).1]
-  have hF0 : trace Q < Ft := by
-    have : K * (9 * ε) < K * (F' - trace Q) :=
-      calc K * (9 * ε) = 9 * ε * K := by ring
-        _ ≤ _ := hErr
-        _ < _ := h0
-    have := lt_of_mul_lt_mul_left this hK.le
-    linarith
-  have hF4 : trace (tauRᵀ * Q) - 1 / 8 < Ft := by
-    have : K * (9 * ε) < K * (F' - (trace (tauRᵀ * Q) - 1 / 8)) :=
-      calc K * (9 * ε) = 9 * ε * K := by ring
-        _ ≤ _ := hErr
-        _ < _ := h4
-    have h' : 9 * ε < F' - (trace (tauRᵀ * Q) - 1 / 8) := lt_of_mul_lt_mul_left this hK.le
-    calc trace (tauRᵀ * Q) - 1 / 8 < F' - 9 * ε := by linarith
-      _ ≤ Ft := hFF
+  have beats (score : ℝ) (hscore : (orbErr b e : ℝ) < K * (F' - score)) : score < Ft := by
+    have h : K * (9 * ε) < K * (F' - score) := by rw [mul_comm K]; exact hErr.trans_lt hscore
+    linarith only [lt_of_mul_lt_mul_left h hK.le, hFF]
   have hFsc : Ft ≤ Fsc (Y * Q * gR g) := by
     simp only [Ft, Fsc]
     rcases ha with rfl | rfl
@@ -316,7 +298,7 @@ theorem pOrbitOK_sound (b : Box) (hj : b.chart < 5) (hf : b.face < 6) {e g a : �
       exact le_max_left _ _
     · simp only [ite_true, Matrix.mul_assoc]
       exact le_max_right _ _
-  exact lt_of_lt_of_le (max_lt hF0 hF4) hFsc
+  exact lt_of_lt_of_le (max_lt (beats _ h0) (beats _ h4)) hFsc
 
 /-! ## The domain leaf -/
 

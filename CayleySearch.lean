@@ -43,7 +43,7 @@ def M.scale (m : M) (s : Float) : M := ⟨m.x.scale s, m.y.scale s, m.z.scale s�
 @[inline] def inner (a b : M) : Float := dot a.x b.x + dot a.y b.y + dot a.z b.z
 
 def verts : Array V := vtxI.toArray.map fun (x, y, z) =>
-  ⟨x.toFloat.scaleB (-160), y.toFloat.scaleB (-160), z.toFloat.scaleB (-160)⟩
+  ⟨x.toFloat.scaleB (-80), y.toFloat.scaleB (-80), z.toFloat.scaleB (-80)⟩
 
 def matrix (m : I9) (den : Int) : M :=
   let (a, b, c, d, e, f, g, h, i) := m

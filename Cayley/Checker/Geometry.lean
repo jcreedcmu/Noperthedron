@@ -28,6 +28,24 @@ def sinTab : Array Int := #[
   -710588767885069669736755, -1046960471077192669696698, -1202303197482784322232552,
   -1149756778461952459611063, -898406967232629382321357, -491714429597714652495797]
 
+/-- The table entries, as integers over `2^80`. -/
+def cosM (k : Nat) : Int := cosTab.getD k 0
+def sinM (k : Nat) : Int := sinTab.getD k 0
+
+/-- `2^80 Cᵢ`, rounded to integers. -/
+def cTab : Nat → Int × Int × Int
+  | 0 => (708575083310368564287871, 0, 979501397978893732372791)
+  | 1 => (801848825678901923219191, 738284818130756748970184, 481267276890486254372654)
+  | _ => (990592611655862735853342, 640514902742640119587028, 148772163457966633721405)
+
+/-- The integer vertex with checker index `t`, over `2^160`: `(-1)^ℓ R̂z(2πk/15) Ĉᵢ`. -/
+def vtxZ (t : Nat) : Int × Int × Int :=
+  let c := cosM (t / 6)
+  let s := sinM (t / 6)
+  let p := cTab (t % 3)
+  let sg : Int := if t % 6 / 3 = 0 then 1 else -1
+  (sg * (c * p.1 - s * p.2.1), sg * (s * p.1 + c * p.2.1), sg * (p.2.2 * 2 ^ 80))
+
 /-- `C3 = (x', y', ·) · 10⁻¹⁰`. -/
 def c3x : Int := 8193990033
 def c3y : Int := 5298215096

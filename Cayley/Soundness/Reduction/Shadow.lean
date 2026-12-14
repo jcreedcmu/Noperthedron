@@ -13,7 +13,7 @@ public import Mathlib.Analysis.InnerProductSpace.Dual
 `(Ro, Ri)` has the inner shadow inside the interior of the outer one.
 We reduce `IsRupert exactVerts` to the existence of a Rupert pair of rotations (the offset can
 be dropped because both shadows are centrally symmetric), and prove the only non-Rupert
-criterion the checker uses: an inner vertex that no outer vertex beats in some direction
+criterion the checker uses: a point of the hull that no outer vertex beats in some direction
 `w ≠ 0`.
 -/
 
@@ -67,10 +67,10 @@ theorem exactVertex_mem_hull (S : VertexIndex) : exactVertex S ∈ exactHull := 
 
 /-- The separation criterion: a nonzero linear functional on the screen cannot attain its
 maximum over the outer shadow at an interior point. -/
-theorem not_rupPair_of_sep (Ro Ri : Matrix (Fin 3) (Fin 3) ℝ) (S : VertexIndex)
+theorem not_rupPair_of_sep (Ro Ri : Matrix (Fin 3) (Fin 3) ℝ) (S : ℝ³) (hS : S ∈ exactHull)
     (w0 w1 : ℝ) (hw : w0 ≠ 0 ∨ w1 ≠ 0)
     (h : ∀ T : VertexIndex,
-      lin w0 w1 (Ro *ᵥ (exactVertex T).ofLp) ≤ lin w0 w1 (Ri *ᵥ (exactVertex S).ofLp)) :
+      lin w0 w1 (Ro *ᵥ (exactVertex T).ofLp) ≤ lin w0 w1 (Ri *ᵥ S.ofLp)) :
     ¬ RupPair Ro Ri := by
   intro hR
   set f : ℝ² →L[ℝ] ℝ := innerSL ℝ !₂[w0, w1]
@@ -83,7 +83,7 @@ theorem not_rupPair_of_sep (Ro Ri : Matrix (Fin 3) (Fin 3) ℝ) (S : VertexIndex
     have h2 := congrArg (· 1) h0
     simp at h1 h2
     tauto
-  set c := lin w0 w1 (Ri *ᵥ (exactVertex S).ofLp)
+  set c := lin w0 w1 (Ri *ᵥ S.ofLp)
   -- the functional is at most `c` on the outer shadow
   have hhalf : shadow Ro ⊆ f ⁻¹' Set.Iic c := by
     rw [shadow, Set.image_subset_iff]
@@ -96,7 +96,7 @@ theorem not_rupPair_of_sep (Ro Ri : Matrix (Fin 3) (Fin 3) ℝ) (S : VertexIndex
     rw [← interior_Iic]
     exact interior_maximal (Set.image_subset_iff.2 (interior_subset.trans hhalf))
       (f.isOpenMap_of_ne_zero hf0 _ isOpen_interior)
-  have hq : screen Ri (exactVertex S) ∈ shadow Ri := ⟨_, exactVertex_mem_hull S, rfl⟩
+  have hq : screen Ri S ∈ shadow Ri := ⟨_, hS, rfl⟩
   exact lt_irrefl c ((hf Ri _).symm.trans_lt (hint ⟨_, hR hq, rfl⟩))
 
 end Cayley

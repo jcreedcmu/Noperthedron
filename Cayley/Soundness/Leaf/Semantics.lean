@@ -2,6 +2,7 @@ module
 
 public import Cayley.Soundness.Tables.Approx
 public import Cayley.Checker.Tree
+public import Mathlib.LinearAlgebra.CrossProduct
 
 @[expose] public section
 
@@ -18,11 +19,16 @@ namespace Cayley
 open Noperthedron Real
 open scoped Matrix
 
-/-- The cross product of real vectors. -/
-def crossR (a b : Fin 3 → ℝ) : Fin 3 → ℝ :=
-  ![a 1 * b 2 - a 2 * b 1, a 2 * b 0 - a 0 * b 2, a 0 * b 1 - a 1 * b 0]
+/-- After clearing denominators, the displacement under `Cay(ρ c)` is
+`2ρ` times this linear map, including at `ρ = 0`. -/
+noncomputable def dividedDisplacement (c : Fin 3 → ℝ) (ρ : ℝ) :
+    (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ) :=
+  crossProduct c + ρ • (crossProduct c).comp (crossProduct c)
 
-/-- The blow-up direction on cube face . -/
+theorem dividedDisplacement_apply (c : Fin 3 → ℝ) (ρ : ℝ) (S : Fin 3 → ℝ) :
+    dividedDisplacement c ρ S = c ⨯₃ S + ρ • (c ⨯₃ (c ⨯₃ S)) := rfl
+
+/-- The blow-up direction on cube face `face`. -/
 def faceR (face : ℕ) (s0 s1 : ℝ) : Fin 3 → ℝ :=
   let sg : ℝ := if face % 2 = 0 then 1 else -1
   match face / 2 with
@@ -37,7 +43,7 @@ def kblow (chart : ℕ) : Bool := chart = 0 || chart = 4
 def rOf (blowup : Bool) (face : ℕ) (X : Fin 5 → ℝ) : Fin 3 → ℝ :=
   if blowup then X 4 • faceR face (X 2) (X 3) else ![X 2, X 3, X 4]
 
-/-- The real point of a kernel box at normalized coordinates . -/
+/-- The real point of a kernel box at normalized coordinates `t`. -/
 noncomputable def kpt (b : Checker.Box) (t : Fin 5 → ℝ) (i : Fin 5) : ℝ :=
   ((b.c.getD i 0 : ℝ) + (b.h.getD i 0 : ℝ) * t i) / 2 ^ b.K
 
@@ -141,18 +147,23 @@ theorem gap_identity (w0 w1 : ℝ) (Ro B C : Matrix (Fin 3) (Fin 3) ℝ) (Do κ 
     (y z : Fin 3 → ℝ) :
     lin w0 w1 ((Do • Ro) *ᵥ ((κ • B * (Dr • C)) *ᵥ y)) - κ * Dr * lin w0 w1 ((Do • Ro) *ᵥ z) =
       Do * κ * Dr * (lin w0 w1 ((Ro * (B * C)) *ᵥ y) - lin w0 w1 (Ro *ᵥ z)) := by
-  simp only [lin, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Matrix.smul_apply,
-    Matrix.mul_apply, smul_eq_mul]
+  simp only [← Matrix.mulVec_mulVec, Matrix.smul_mulVec, Matrix.mulVec_smul, lin_smul]
   ring
 
 theorem num_sub_denom (r S : Fin 3 → ℝ) :
     cayleyNumeratorMatrix (r 0) (r 1) (r 2) *ᵥ S - cayleyDenom (r 0) (r 1) (r 2) • S =
-      (2 : ℝ) • (crossR r S + crossR r (crossR r S)) := by
+      (2 : ℝ) • (r ⨯₃ S + r ⨯₃ (r ⨯₃ S)) := by
   ext i; fin_cases i <;>
-    simp [cayleyNumeratorMatrix, cayleyDenom, crossR, dotProduct, Fin.sum_univ_three] <;> ring
+    simp [cayleyNumeratorMatrix, cayleyDenom, cross_apply, dotProduct, Fin.sum_univ_three] <;> ring
 
-theorem crossR_smul_left (c : ℝ) (a b : Fin 3 → ℝ) : crossR (c • a) b = c • crossR a b := by
-  ext i; fin_cases i <;> simp [crossR] <;> ring
+theorem cayV_displacement (r c S : Fin 3 → ℝ) (ρ : ℝ) (hr : r = ρ • c) :
+    let D := cayleyDenom (r 0) (r 1) (r 2)
+    (D • cayV r) *ᵥ S - D • S = (2 * ρ) • dividedDisplacement c ρ S := by
+  intro D
+  have hC : cayleyNumeratorMatrix (r 0) (r 1) (r 2) = D • cayV r :=
+    cayleyNumeratorMatrix_eq_denom_smul _ _ _
+  rw [← hC, num_sub_denom, hr, dividedDisplacement_apply, mul_smul]
+  simp only [map_smul, LinearMap.smul_apply, smul_add]
 
 theorem faceR_bound (face : ℕ) (s0 s1 : ℝ) (h0 : |s0| ≤ 1) (h1 : |s1| ≤ 1) :
     ∀ i, |faceR face s0 s1 i| ≤ 1 := by
@@ -162,47 +173,87 @@ theorem faceR_bound (face : ℕ) (s0 s1 : ℝ) (h0 : |s0| ≤ 1) (h1 : |s1| ≤ 
   have hsg : |(if face % 2 = 0 then (1 : ℝ) else -1)| ≤ 1 := by split_ifs <;> simp
   rcases m with _ | _ | m <;> fin_cases i <;> simpa using ‹_›
 
-theorem crossR_bound {c e : Fin 3 → ℝ} {δ : ℝ} (hc : ∀ i, |c i| ≤ 1) (he : ∀ i, |e i| ≤ δ) :
-    ∀ i, |crossR c e i| ≤ 2 * δ := by
+theorem cross_bound {c e : Fin 3 → ℝ} {δ : ℝ} (hc : ∀ i, |c i| ≤ 1) (he : ∀ i, |e i| ≤ δ) :
+    ∀ i, |(c ⨯₃ e) i| ≤ 2 * δ := by
   have hp : ∀ a b, |c a * e b| ≤ δ := fun a b => by
     rw [abs_mul]
     calc |c a| * |e b| ≤ 1 * δ := mul_le_mul (hc a) (he b) (abs_nonneg _) (by norm_num)
       _ = δ := one_mul δ
   intro i
-  fin_cases i <;> simp only [crossR] <;>
+  fin_cases i <;> simp only [cross_apply] <;>
     · simp
       calc _ ≤ _ := abs_sub _ _
         _ ≤ δ + δ := add_le_add (hp _ _) (hp _ _)
         _ = 2 * δ := by ring
 
-theorem crossR_sub (c x y : Fin 3 → ℝ) : crossR c (x - y) = crossR c x - crossR c y := by
-  ext i; fin_cases i <;> simp [crossR] <;> ring
+theorem dividedDisplacement_bound {c e : Fin 3 → ℝ} {ρ ε : ℝ}
+    (hc : ∀ i, |c i| ≤ 1) (hρ : 0 ≤ ρ) (hρ' : ρ ≤ 2) (he : ∀ i, |e i| ≤ ε) (i : Fin 3) :
+    |dividedDisplacement c ρ e i| ≤ 10 * ε := by
+  have h1 := cross_bound hc he
+  have h2 := cross_bound hc h1
+  rw [dividedDisplacement_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+  refine (abs_add_le _ _).trans ?_
+  rw [abs_mul, abs_of_nonneg hρ]
+  calc
+    _ ≤ 2 * ε + 2 * (2 * (2 * ε)) := by gcongr <;> first | exact h1 i | exact h2 i
+    _ = 10 * ε := by ring
 
-theorem crossR_smul_right (a : ℝ) (c x : Fin 3 → ℝ) : crossR c (a • x) = a • crossR c x := by
-  ext i; fin_cases i <;> simp [crossR] <;> ring
+theorem pairOf_eq {chart s t : ℕ} (hs : s < 90) (h : pairOf chart s = some t) :
+    vtx t = chartB chart *ᵥ vtx s := by
+  unfold pairOf at h
+  split_ifs at h with h0 h4
+  · cases h
+    rw [h0]
+    ext i; fin_cases i <;> simp [chartB, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+  · rw [h4]; exact tau_pair s t hs h
 
-theorem chartB_zero_mulVec (v : Fin 3 → ℝ) : chartB 0 *ᵥ v = v := by
-  ext i; fin_cases i <;> simp [chartB, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+theorem PtOK.outer_denom {chart face X} (h : PtOK chart face X) :
+    1 ≤ cayleyDenom (X 1) (-X 0) 0 ∧ cayleyDenom (X 1) (-X 0) 0 ≤ 2 := by
+  unfold cayleyDenom
+  constructor <;> nlinarith [h.disk, sq_nonneg (X 0), sq_nonneg (X 1)]
 
+theorem PtOK.relative_denom {chart face X} (h : PtOK chart face X) :
+    let r := rOf (kblow chart) face X
+    1 ≤ cayleyDenom (r 0) (r 1) (r 2) ∧ cayleyDenom (r 0) (r 1) (r 2) ≤ 13 := by
+  intro r
+  have hsq (i) : r i ^ 2 ≤ 2 ^ 2 := by
+    rw [← sq_abs]
+    exact pow_le_pow_left₀ (abs_nonneg _) (h.rb i) 2
+  unfold cayleyDenom
+  constructor
+  · linarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
+  · linarith [hsq 0, hsq 1, hsq 2]
 
 /-! ## The geometric core of a gap leaf -/
 
+/-- Both tests use the same allowance for errors in the tabulated coordinates. -/
+noncomputable def gapMargin (chart : ℕ) (w0 w1 : ℝ) : ℝ :=
+  128 * kapJ chart * (1 / 2 ^ 60) * (|w0| + |w1|)
+
+/-- The ordinary support gap with the chart and Cayley denominators cleared. -/
+noncomputable def scaledGap (chart face : ℕ) (X : Fin 5 → ℝ) (w0 w1 : ℝ) (S T : Fin 3 → ℝ) : ℝ :=
+  let r := rOf (kblow chart) face X
+  let R := outerRot (X 0) (X 1)
+  cayleyDenom (X 1) (-X 0) 0 * kapJ chart * cayleyDenom (r 0) (r 1) (r 2) *
+    (lin w0 w1 ((R * Qm chart r) *ᵥ S) - lin w0 w1 (R *ᵥ T))
+
+/-- For a paired vertex the scaled gap is `ρ` times this quantity. -/
+noncomputable def dividedGap (chart face : ℕ) (X : Fin 5 → ℝ) (w0 w1 : ℝ) (S : Fin 3 → ℝ) : ℝ :=
+  let c := faceR face (X 2) (X 3)
+  2 * lin w0 w1 (NoR X *ᵥ (chartMR chart *ᵥ dividedDisplacement c (X 4) S))
+
+/-- One point of the inner hull suffices. Each outer vertex can be handled by
+the ordinary gap, or by the divided gap when it coincides with the point at alignment. -/
 theorem gap_core (chart face : ℕ) (hj : chart < 5) (X : Fin 5 → ℝ) (hpt : PtOK chart face X)
-    (s : ℕ) (hs : s < 90) (w0 w1 : ℤ) (hw : w0 ≠ 0 ∨ w1 ≠ 0)
-    (Ŝ : Fin 3 → ℝ) (hS : ∀ i, |(vtx s - Ŝ) i| ≤ 1 / 2 ^ 60)
+    (S : ℝ³) (hs : S ∈ exactHull) (w0 w1 : ℤ) (hw : w0 ≠ 0 ∨ w1 ≠ 0)
+    (Ŝ : Fin 3 → ℝ) (hS : ∀ i, |(S.ofLp - Ŝ) i| ≤ 1 / 2 ^ 60)
     (Th : ℕ → Fin 3 → ℝ) (hT : ∀ tt < 90, ∀ i, |(vtx tt - Th tt) i| ≤ 1 / 2 ^ 60)
     (hv : ∀ tt < 90,
-      128 * kapJ chart * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤
-        cayleyDenom (X 1) (-X 0) 0 * kapJ chart *
-          cayleyDenom (rOf (kblow chart) face X 0) (rOf (kblow chart) face X 1)
-            (rOf (kblow chart) face X 2) *
-          (lin w0 w1 ((outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) *ᵥ Ŝ) -
-            lin w0 w1 (outerRot (X 0) (X 1) *ᵥ Th tt)) ∨
-      ((chart = 0 ∨ chart = 4) ∧ pairOf chart s = some tt ∧
-        128 * kapJ chart * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤
-          2 * lin w0 w1 (NoR X *ᵥ (chartMR chart *ᵥ (crossR (faceR face (X 2) (X 3)) Ŝ +
-            X 4 • crossR (faceR face (X 2) (X 3)) (crossR (faceR face (X 2) (X 3)) Ŝ)))))) :
+      gapMargin chart w0 w1 ≤ scaledGap chart face X w0 w1 Ŝ (Th tt) ∨
+      (kblow chart = true ∧ vtx tt = chartB chart *ᵥ S.ofLp ∧
+        gapMargin chart w0 w1 ≤ dividedGap chart face X w0 w1 Ŝ)) :
     ¬ RupPair (outerRot (X 0) (X 1)) (outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) := by
+  simp only [gapMargin, scaledGap, dividedGap] at hv
   set r := rOf (kblow chart) face X
   set Ro := outerRot (X 0) (X 1)
   set Ri := Ro * Qm chart r
@@ -213,74 +264,55 @@ theorem gap_core (chart face : ℕ) (hj : chart < 5) (X : Fin 5 → ℝ) (hpt : 
   set W := |(w0 : ℝ)| + |(w1 : ℝ)|
   have hε : 0 < ε := by positivity
   have hκ := kapJ_ge chart
-  have hDo : 1 ≤ Do ∧ Do ≤ 2 := by
-    simp only [Do, cayleyDenom]; constructor <;> nlinarith [hpt.disk, sq_nonneg (X 0), sq_nonneg (X 1)]
-  have hDr : 1 ≤ Dr ∧ Dr ≤ 13 := by
-    have h0 := hpt.rb 0; have h1 := hpt.rb 1; have h2 := hpt.rb 2
-    rw [abs_le] at h0 h1 h2
-    simp only [Dr, cayleyDenom]
-    constructor <;> nlinarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
+  have hDo := hpt.outer_denom
+  have hDr := hpt.relative_denom
+  have hprod : 0 < Do * κ * Dr := by have := hDo.1; have := hDr.1; positivity
   have hRo : Roᵀ * Ro = 1 := SO3_transpose_mul (outerRot_mem_SO3 _ _)
   have hRiSO : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ :=
     Submonoid.mul_mem _ (outerRot_mem_SO3 _ _)
       (Submonoid.mul_mem _ (chartB_mem_SO3 _) (cayV_mem_SO3 _))
   have hRi : Riᵀ * Ri = 1 := SO3_transpose_mul hRiSO
-  have hw' : (w0 : ℝ) ≠ 0 ∨ (w1 : ℝ) ≠ 0 := by
-    rcases hw with h0 | h1
-    · left; exact_mod_cast h0
-    · right; exact_mod_cast h1
-  have hW : 0 < W := by
-    rcases hw' with h0 | h1
-    · have := abs_pos.2 h0; positivity
-    · have := abs_pos.2 h1; positivity
-  apply not_rupPair_of_sep Ro Ri (vIdx s) w0 w1 hw'
+  have hw' : (w0 : ℝ) ≠ 0 ∨ (w1 : ℝ) ≠ 0 := by exact_mod_cast hw
+  apply not_rupPair_of_sep Ro Ri S hs w0 w1 hw'
   intro T
   obtain ⟨tt, htt, rfl⟩ := vIdx_surj T
-  change lin w0 w1 (Ro *ᵥ vtx tt) ≤ lin w0 w1 (Ri *ᵥ vtx s)
-  rcases hv tt htt with h1 | ⟨hbl, hpr, hL⟩
-  swap
-  · -- the paired vertex: blown-up chart, `vtx tt = B_j vtx s`
-    have hbl' : kblow chart = true := by simp [kblow]; exact hbl
-    have hσ : vtx tt = chartB chart *ᵥ vtx s := by
-      unfold pairOf at hpr
-      split_ifs at hpr with h0 h4
-      · cases hpr; rw [h0, chartB_zero_mulVec]
-      · rw [h4]; exact tau_pair s tt hs hpr
-    obtain ⟨hρ0, hρ2, hs2, hs3⟩ := hpt.blow hbl'
+  set Sv := S.ofLp
+  change lin w0 w1 (Ro *ᵥ vtx tt) ≤ lin w0 w1 (Ri *ᵥ Sv)
+  rcases hv tt htt with hgap | ⟨hbl, hσ, hL⟩
+  · -- The two vertex errors cost at most 4εW before clearing denominators.
+    have hi := abs_lin_mulVec_le (ε := ε) hRi hS w0 w1
+    have ho := abs_lin_mulVec_le hRo (hT tt htt) w0 w1
+    rw [Matrix.mulVec_sub, lin_sub] at hi ho
+    have hmargin : Do * κ * Dr * (4 * ε * W) ≤ 128 * κ * ε * W := by
+      calc
+        _ ≤ 2 * κ * 13 * (4 * ε * W) := by
+          have : 1 ≤ Dr := hDr.1
+          gcongr <;> first | exact hDo.2 | exact hDr.2
+        _ ≤ _ := by linarith [show 0 ≤ κ * ε * W by positivity]
+    have h := le_of_mul_le_mul_left (hmargin.trans hgap) hprod
+    unfold W at h
+    linarith only [h, (abs_le.mp hi).1, (abs_le.mp ho).2]
+  · -- At alignment the ordinary gap vanishes. Compare the divided gaps instead.
+    obtain ⟨hρ0, hρ2, hs2, hs3⟩ := hpt.blow hbl
     set c := faceR face (X 2) (X 3)
     set ρ := X 4
     set M := chartMR chart
     set B := chartB chart
-    set Sv := vtx s
     have hc : ∀ i, |c i| ≤ 1 := faceR_bound _ _ _ hs2 hs3
-    have hrc : r = ρ • c := by simp [r, rOf, hbl', c, ρ]
+    have hrc : r = ρ • c := by simp [r, rOf, hbl, c, ρ]
     have hM : M = κ • B := chartMR_eq _ hj
     have hNo : NoR X = Do • Ro := cayleyNumeratorMatrix_eq_denom_smul _ _ _
-    set Lt := 2 * lin w0 w1 (NoR X *ᵥ (M *ᵥ (crossR c Sv + ρ • crossR c (crossR c Sv))))
-    set Lh := 2 * lin w0 w1 (NoR X *ᵥ (M *ᵥ (crossR c Ŝ + ρ • crossR c (crossR c Ŝ))))
+    set Lt := 2 * lin w0 w1 (NoR X *ᵥ (M *ᵥ dividedDisplacement c ρ Sv))
+    set Lh := 2 * lin w0 w1 (NoR X *ᵥ (M *ᵥ dividedDisplacement c ρ Ŝ))
     have hRB : (Ro * B)ᵀ * (Ro * B) = 1 :=
       SO3_transpose_mul (Submonoid.mul_mem _ (outerRot_mem_SO3 _ _) (chartB_mem_SO3 _))
     have hdiff : |Lt - Lh| ≤ 80 * κ * ε * W := by
-      set e := Sv - Ŝ
-      set y := crossR c e + ρ • crossR c (crossR c e)
-      have hy : ∀ i, |y i| ≤ 10 * ε := by
-        have h1 := crossR_bound hc hS
-        have h2 := crossR_bound hc h1
-        intro i
-        simp only [y, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-        calc |crossR c e i + ρ * crossR c (crossR c e) i|
-            ≤ |crossR c e i| + |ρ| * |crossR c (crossR c e) i| := by
-              rw [← abs_mul]; exact abs_add_le _ _
-          _ ≤ 2 * ε + 2 * (2 * (2 * ε)) := by
-              rw [abs_of_nonneg hρ0]
-              gcongr
-              · exact h1 i
-              · exact h2 i
-          _ ≤ 10 * ε := by linarith
+      set y := dividedDisplacement c ρ (Sv - Ŝ)
+      have hy := dividedDisplacement_bound hc hρ0 hρ2 hS
       have hLd : Lt - Lh = 2 * (Do * κ) * lin w0 w1 ((Ro * B) *ᵥ y) := by
-        simp only [Lt, Lh, y, e, crossR_sub, hNo, hM]
-        simp only [lin, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Matrix.smul_apply,
-          Matrix.mul_apply, smul_eq_mul, Pi.add_apply, Pi.sub_apply, Pi.smul_apply]
+        rw [show y = _ from map_sub (dividedDisplacement c ρ) Sv Ŝ]
+        simp only [Lt, Lh, hNo, hM, Matrix.smul_mulVec, Matrix.mulVec_smul,
+          ← Matrix.mulVec_mulVec, Matrix.mulVec_sub, lin_smul, lin_sub]
         ring
       rw [hLd, abs_mul, abs_mul]
       have hl := abs_lin_mulVec_le hRB hy w0 w1
@@ -291,170 +323,20 @@ theorem gap_core (chart face : ℕ) (hj : chart < 5) (X : Fin 5 → ℝ) (hpt : 
             rw [abs_two]; gcongr
         _ = 80 * κ * ε * W := by ring
     have hid : Do * κ * Dr * (lin w0 w1 (Ri *ᵥ Sv) - lin w0 w1 (Ro *ᵥ (B *ᵥ Sv))) = ρ * Lt := by
-      have hNr := num_sub_denom r Sv
-      have hC : cayleyNumeratorMatrix (r 0) (r 1) (r 2) = Dr • cayV r :=
-        cayleyNumeratorMatrix_eq_denom_smul _ _ _
-      rw [hrc, crossR_smul_left, crossR_smul_left, crossR_smul_right, ← hrc, hC] at hNr
-      have h1 : Do * κ * Dr * lin w0 w1 (Ri *ᵥ Sv) =
-          lin w0 w1 (NoR X *ᵥ (M *ᵥ ((Dr • cayV r) *ᵥ Sv))) := by
-        rw [hNo, hM]
-        simp only [Ri, Qm, Matrix.smul_mulVec, Matrix.mulVec_smul, ← Matrix.mulVec_mulVec, lin_smul]
-        ring
-      have h2 : Do * κ * Dr * lin w0 w1 (Ro *ᵥ (B *ᵥ Sv)) =
-          lin w0 w1 (NoR X *ᵥ (M *ᵥ (Dr • Sv))) := by
-        rw [hNo, hM]
-        simp only [Matrix.smul_mulVec, Matrix.mulVec_smul, lin_smul]
-        ring
-      rw [mul_sub, h1, h2, ← lin_sub, ← Matrix.mulVec_sub, ← Matrix.mulVec_sub, hNr]
-      simp only [Lt, lin, Matrix.mulVec, dotProduct, Fin.sum_univ_three, Pi.add_apply,
-        Pi.smul_apply, smul_eq_mul]
-      ring
+      have h := congrArg (fun z => lin w0 w1 (NoR X *ᵥ (M *ᵥ z)))
+        (cayV_displacement r c Sv ρ hrc)
+      simp only [hNo, hM, Matrix.smul_mulVec, Matrix.mulVec_smul, Matrix.mulVec_sub,
+        lin_smul, lin_sub] at h
+      simp only [Ri, Qm, Lt, hNo, hM, Matrix.smul_mulVec, Matrix.mulVec_smul,
+        ← Matrix.mulVec_mulVec, lin_smul]
+      linear_combination h
     have hLt : 0 ≤ Lt := by
-      have hεW : 0 ≤ ε * W := by positivity
-      nlinarith [(abs_le.1 hdiff).1]
-    have hG : 0 ≤ lin w0 w1 (Ri *ᵥ Sv) - lin w0 w1 (Ro *ᵥ (B *ᵥ Sv)) := by
-      have hprod : 0 < Do * κ * Dr := by have := hDo.1; have := hDr.1; positivity
-      have : 0 ≤ Do * κ * Dr * (lin w0 w1 (Ri *ᵥ Sv) - lin w0 w1 (Ro *ᵥ (B *ᵥ Sv))) := by
-        rw [hid]; exact mul_nonneg hρ0 hLt
-      exact nonneg_of_mul_nonneg_right this hprod
-    rw [hσ]
-    linarith
-  · have hTt := hT tt htt
-    -- the inner vertex barely moves
-    have hinner : lin w0 w1 (Ri *ᵥ Ŝ) - 2 * ε * W ≤ lin w0 w1 (Ri *ᵥ vtx s) := by
-      have := abs_lin_mulVec_le hRi hS w0 w1
-      rw [Matrix.mulVec_sub, lin_sub] at this
-      linarith [(abs_le.1 this).1]
-    set Ĝ := lin w0 w1 (Ri *ᵥ Ŝ) - lin w0 w1 (Ro *ᵥ Th tt)
-    have hprod : 0 < Do * κ * Dr := by
-      have := hDo.1; have := hDr.1; positivity
-    have hĜ : 4 * ε * W ≤ Ĝ := by
-      by_contra hlt
-      push Not at hlt
-      have : Do * κ * Dr * Ĝ ≤ Do * κ * Dr * (4 * ε * W) :=
-        mul_le_mul_of_nonneg_left hlt.le hprod.le
-      have hb : Do * κ * Dr ≤ 26 * κ := by
-        have := mul_le_mul hDo.2 hDr.2 (by linarith [hDr.1]) (by norm_num)
-        nlinarith
-      have hεW : 0 < ε * W := mul_pos hε hW
-      nlinarith
-    have houter : lin w0 w1 (Ro *ᵥ vtx tt) ≤ lin w0 w1 (Ro *ᵥ Th tt) + 2 * ε * W := by
-      have := abs_lin_mulVec_le hRo hTt w0 w1
-      rw [Matrix.mulVec_sub, lin_sub] at this
-      linarith [(abs_le.1 this).2]
-    linarith
-
-/-- A point `p` whose approximation `Ŝ` passes the gap inequality against the approximation
-`Th` of an outer point `T` lies beyond `T` in the direction `(w0, w1)`. -/
-theorem gap_pt_sep (chart face : ℕ) (X : Fin 5 → ℝ) (hpt : PtOK chart face X)
-    (w0 w1 : ℤ) (hw : w0 ≠ 0 ∨ w1 ≠ 0) (p Ŝ T Th : Fin 3 → ℝ)
-    (hS : ∀ i, |(p - Ŝ) i| ≤ 5 / 4 * (1 / 2 ^ 60)) (hT : ∀ i, |(T - Th) i| ≤ 1 / 2 ^ 60)
-    (hv : 128 * kapJ chart * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤
-        cayleyDenom (X 1) (-X 0) 0 * kapJ chart *
-          cayleyDenom (rOf (kblow chart) face X 0) (rOf (kblow chart) face X 1)
-            (rOf (kblow chart) face X 2) *
-          (lin w0 w1 ((outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) *ᵥ Ŝ) -
-            lin w0 w1 (outerRot (X 0) (X 1) *ᵥ Th))) :
-    lin w0 w1 (outerRot (X 0) (X 1) *ᵥ T) ≤
-      lin w0 w1 ((outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) *ᵥ p) := by
-  set r := rOf (kblow chart) face X
-  set Ro := outerRot (X 0) (X 1)
-  set Ri := Ro * Qm chart r
-  set ε : ℝ := 1 / 2 ^ 60
-  set κ := kapJ chart
-  set Do := cayleyDenom (X 1) (-X 0) 0
-  set Dr := cayleyDenom (r 0) (r 1) (r 2)
-  set W := |(w0 : ℝ)| + |(w1 : ℝ)|
-  have hε : 0 < ε := by positivity
-  have hκ : 1 ≤ κ := kapJ_ge chart
-  have hDo : 1 ≤ Do ∧ Do ≤ 2 := by
-    simp only [Do, cayleyDenom]; constructor <;> nlinarith [hpt.disk, sq_nonneg (X 0), sq_nonneg (X 1)]
-  have hDr : 1 ≤ Dr ∧ Dr ≤ 13 := by
-    have h0 := hpt.rb 0; have h1 := hpt.rb 1; have h2 := hpt.rb 2
-    rw [abs_le] at h0 h1 h2
-    simp only [Dr, cayleyDenom]
-    constructor <;> nlinarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
-  have hRo : Roᵀ * Ro = 1 := SO3_transpose_mul (outerRot_mem_SO3 _ _)
-  have hRiSO : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ :=
-    Submonoid.mul_mem _ (outerRot_mem_SO3 _ _)
-      (Submonoid.mul_mem _ (chartB_mem_SO3 _) (cayV_mem_SO3 _))
-  have hRi : Riᵀ * Ri = 1 := SO3_transpose_mul hRiSO
-  have hW : 0 < W := by
-    rcases hw with h0 | h1
-    · have : (w0 : ℝ) ≠ 0 := by exact_mod_cast h0
-      have := abs_pos.2 this; positivity
-    · have : (w1 : ℝ) ≠ 0 := by exact_mod_cast h1
-      have := abs_pos.2 this; positivity
-  -- keep `ε` opaque: with its value `linarith` mishandles the fractions below
-  clear_value ε
-  have hinner : lin w0 w1 (Ri *ᵥ Ŝ) - 2 * (5 / 4 * ε) * W ≤ lin w0 w1 (Ri *ᵥ p) := by
-    have := abs_lin_mulVec_le hRi hS w0 w1
-    rw [Matrix.mulVec_sub, lin_sub] at this
-    linarith [(abs_le.1 this).1]
-  set Ĝ := lin w0 w1 (Ri *ᵥ Ŝ) - lin w0 w1 (Ro *ᵥ Th)
-  have hprod : 0 < Do * κ * Dr := by
-    have := hDo.1; have := hDr.1; positivity
-  have hĜ : 9 / 2 * ε * W ≤ Ĝ := by
-    by_contra hlt
-    push Not at hlt
-    have : Do * κ * Dr * Ĝ ≤ Do * κ * Dr * (9 / 2 * ε * W) :=
-      mul_le_mul_of_nonneg_left hlt.le hprod.le
-    have hb : Do * κ * Dr ≤ 26 * κ := by
-      have := mul_le_mul hDo.2 hDr.2 (by linarith [hDr.1]) (by norm_num)
-      nlinarith
-    have hεW : 0 < ε * W := mul_pos hε hW
-    nlinarith
-  have houter : lin w0 w1 (Ro *ᵥ T) ≤ lin w0 w1 (Ro *ᵥ Th) + 2 * ε * W := by
-    have := abs_lin_mulVec_le hRo hT w0 w1
-    rw [Matrix.mulVec_sub, lin_sub] at this
-    linarith [(abs_le.1 this).2]
-  linarith
-
-/-- The geometric core of a blended gap leaf: the inner point is `(1 - lam) v_a + lam v_c`. If
-its approximation `Ŝ` beats every outer vertex in the direction `(w0, w1)`, then so does one of
-the two vertices. -/
-theorem gap_core_blend (chart face : ℕ) (X : Fin 5 → ℝ) (hpt : PtOK chart face X)
-    (a c : ℕ) (lam : ℝ) (hl0 : 0 ≤ lam) (hl1 : lam ≤ 1)
-    (w0 w1 : ℤ) (hw : w0 ≠ 0 ∨ w1 ≠ 0)
-    (Ŝ : Fin 3 → ℝ)
-    (hS : ∀ i, |(((1 - lam) • vtx a + lam • vtx c) - Ŝ) i| ≤ 5 / 4 * (1 / 2 ^ 60))
-    (Th : ℕ → Fin 3 → ℝ) (hT : ∀ tt < 90, ∀ i, |(vtx tt - Th tt) i| ≤ 1 / 2 ^ 60)
-    (hv : ∀ tt < 90,
-      128 * kapJ chart * (1 / 2 ^ 60) * (|(w0 : ℝ)| + |(w1 : ℝ)|) ≤
-        cayleyDenom (X 1) (-X 0) 0 * kapJ chart *
-          cayleyDenom (rOf (kblow chart) face X 0) (rOf (kblow chart) face X 1)
-            (rOf (kblow chart) face X 2) *
-          (lin w0 w1 ((outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) *ᵥ Ŝ) -
-            lin w0 w1 (outerRot (X 0) (X 1) *ᵥ Th tt))) :
-    ¬ RupPair (outerRot (X 0) (X 1)) (outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X)) := by
-  have key := fun tt htt => gap_pt_sep chart face X hpt w0 w1 hw _ Ŝ (vtx tt) (Th tt) hS
-    (hT tt htt) (hv tt htt)
-  generalize outerRot (X 0) (X 1) * Qm chart (rOf (kblow chart) face X) = Ri at key ⊢
-  generalize outerRot (X 0) (X 1) = Ro at key ⊢
-  have hw' : (w0 : ℝ) ≠ 0 ∨ (w1 : ℝ) ≠ 0 := by
-    rcases hw with h0 | h1
-    · left; exact_mod_cast h0
-    · right; exact_mod_cast h1
-  have hlin : lin w0 w1 (Ri *ᵥ ((1 - lam) • vtx a + lam • vtx c)) =
-      (1 - lam) * lin w0 w1 (Ri *ᵥ vtx a) + lam * lin w0 w1 (Ri *ᵥ vtx c) := by
-    simp only [lin, Matrix.mulVec_add, Matrix.mulVec_smul, Pi.add_apply, Pi.smul_apply,
-      smul_eq_mul]
-    ring
-  simp only [hlin] at key
-  by_cases hac : lin w0 w1 (Ri *ᵥ vtx c) ≤ lin w0 w1 (Ri *ᵥ vtx a)
-  · apply not_rupPair_of_sep Ro Ri (vIdx a) w0 w1 hw'
-    intro T
-    obtain ⟨tt, htt, rfl⟩ := vIdx_surj T
-    change lin w0 w1 (Ro *ᵥ vtx tt) ≤ lin w0 w1 (Ri *ᵥ vtx a)
-    have := key tt htt
-    nlinarith [mul_nonneg hl0 (sub_nonneg.2 hac)]
-  · push Not at hac
-    apply not_rupPair_of_sep Ro Ri (vIdx c) w0 w1 hw'
-    intro T
-    obtain ⟨tt, htt, rfl⟩ := vIdx_surj T
-    change lin w0 w1 (Ro *ᵥ vtx tt) ≤ lin w0 w1 (Ri *ᵥ vtx c)
-    have := key tt htt
-    nlinarith [mul_nonneg (sub_nonneg.2 hl1) (sub_nonneg.2 hac.le)]
+      have hpos : 0 ≤ κ * ε * W := by positivity
+      linarith only [hpos, (abs_le.mp hdiff).1, hL]
+    rw [hσ, ← sub_nonneg]
+    apply nonneg_of_mul_nonneg_right _ hprod
+    rw [hid]
+    exact mul_nonneg hρ0 hLt
 
 end Cayley
 

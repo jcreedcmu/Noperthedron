@@ -415,12 +415,12 @@ theorem ones_sum : ((onesL3 : ℕ) : ℤ) = ∑ j ∈ Finset.range 243, (2 : ℤ
   rw [onesL3_n, packN_eq_sum]; push_cast; simp
 
 /-- **The sign test.** A passing `bernGE` bounds every Bernstein coefficient from below. -/
-theorem bernGE_spec {c : ℕ → ℤ} {B m : ℤ} (hc : ∀ j < 243, |c j| ≤ B) (hB : 243 * B + 2 ^ 390 ≤ O)
+theorem bernGE_spec {c : ℕ → ℤ} {B m : ℤ} (hc : ∀ j < 243, |c j| ≤ B) (hB : 243 * B + 2 ^ 278 ≤ O)
     (h : bernGE (pv c) m = true) : ∀ j < 243, m ≤ bT c j := by
   unfold bernGE at h
   simp only [Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at h
   obtain ⟨hm, hs⟩ := h
-  have hm' : |m| < 2 ^ 390 := by
+  have hm' : |m| < 2 ^ 278 := by
     rw [Int.abs_eq_natAbs]; exact_mod_cast hm
   have hB0 : 0 ≤ B := le_trans (abs_nonneg _) (hc 0 (by norm_num))
   have hb := bT_bound hc
@@ -429,11 +429,11 @@ theorem bernGE_spec {c : ℕ → ℤ} {B m : ℤ} (hc : ∀ j < 243, |c j| ≤ B
     have := hb j hj
     calc _ ≤ |bT c j| + |m| := abs_sub _ _
       _ < O := by linarith
-  have h390 : (0 : ℤ) < 2 ^ 390 := by positivity
+  have h278 : (0 : ℤ) < 2 ^ 278 := by positivity
   have hbern : bern3 (Int.toNat (Int.add (pv c) ((Nat.mul (2 ^ (PW - 1)) onesL3 : ℕ) : ℤ))) =
       enc (bT c) := by
     rw [int_add, enc_pv (fun j hj => by have := hc j hj; omega)]
-    exact bern3_pv hc (lt_of_lt_of_le (lt_add_of_pos_right _ h390) hB)
+    exact bern3_pv hc (lt_of_lt_of_le (lt_add_of_pos_right _ h278) hB)
   have hbT : ∀ j < 243, |bT c j| < O := fun j hj => by have := hb j hj; omega
   have hpv : ((enc (bT c) : ℕ) : ℤ) - (onesL3 : ℤ) * m =
       pv (fun j => bT c j - m) + ((Nat.mul (2 ^ (PW - 1)) onesL3 : ℕ) : ℤ) := by
@@ -548,7 +548,7 @@ theorem bT_delta : ∀ j < 243, bT (fun j => if j = 0 then 1 else 0) j = 1 := by
   decide +kernel
 
 /-- **Bernstein bound.** A passing `bernGE` bounds the polynomial on `[-1,1]⁵`. -/
-theorem bernGE_le {e : PE} (h : L3.Fits e) {m : ℤ} (hb : 243 * (e.nrm : ℤ) + 2 ^ 390 ≤ O)
+theorem bernGE_le {e : PE} (h : L3.Fits e) {m : ℤ} (hb : 243 * (e.nrm : ℤ) + 2 ^ 278 ≤ O)
     (hok : bernGE (e.ev fun i => pX i) m = true) {t : Fin 5 → ℝ} (ht : ∀ i, |t i| ≤ 1) :
     (m : ℝ) ≤ e.ev t := by
   set c := L3.cf e with hcdef

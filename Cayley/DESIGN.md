@@ -84,7 +84,7 @@ Charts 0 and 4 are *blown up*: `r = ρc` with `c` on a face of `∂[−1,1]³` (
 ## Polynomial form
 
 All checks multiply through by the positive denominators `D_o = 1 + u² + v²` and `D_r`.
-For an inner vertex `S`, an outer vertex `T` and a direction `w ∈ ℚ²`:
+For an inner point `S ∈ P`, an outer vertex `T` and a direction `w ∈ ℚ²`:
 
     gap(S,T,w)·D_o·D_r = α(u,v) · (B_j N(r) S − D_r(r) T),
     α = w₀·N_o[0,:] + w₁·N_o[1,:]
@@ -96,9 +96,10 @@ exponent and the negative terms with all-even exponents) or by its least Bernste
 
 ## Certificates
 
-Every certificate proves `∃ inner point q, ∀ outer vertex T, ⟨w,q⟩ ≥ ⟨w,T⟩`. Then `q` is not
-in the interior of the outer shadow, so the pose is not Rupert. Only `≥` is needed, so exact
-touching (aligned) poses need no separate argument.
+A gap certificate gives a point `S ∈ P` and a nonzero direction `w` such that the projection
+of `R_i S` scores at least as high as every projected outer vertex. By convexity the same
+bound holds on the whole outer shadow, and it is strict on the interior. This rules out
+a Rupert passage even at exact contact. Both vertices and blends give points of `P` directly.
 
 * **Domain:** one reduction inequality is strictly violated on the whole box.
 * **Global:** `(S, w)`: the lower bound of `gap(S,T,w)·D_oD_r` is `≥ 0` for all 90 `T`.
@@ -110,12 +111,19 @@ touching (aligned) poses need no separate argument.
 
 ## Irrational data
 
-The `cos/sin(2πk/15)` in the vertices and in `G` enter through rational approximations with
-an explicit error. The vertex error is absorbed by subtracting
-`2ε‖w‖₁ D_o D_r` (orthogonality bounds `|proj R e| ≤ |e|`). The `g_k` error is absorbed by a
-`9ε·denominator` margin in the domain tests. The divided identity for `L` is exact for the
-true vertices (`τ` permutes the `C3` copies exactly), and `L` is linear in `S`, so the same
-error bound applies.
+The checker computes all 90 vertices from three seed points and the sine and cosine
+tables. Their products have denominator `2^160` and coordinate error at most `2⁻⁶¹`.
+Rounding to the nearest multiple of `2⁻⁷⁷` keeps the error below `ε = 2⁻⁶⁰`.
+Storing the result over `2^80` leaves three zero bits in each numerator. Consequently
+every blend `((8 − k) S_a + k S_c)/8` is exact on the stored grid. Its coordinate error
+is a convex combination of the two endpoint errors, so the same `ε` suffices.
+
+An orthogonal matrix takes a coordinate error of `ε` to at most `2ε` per coordinate.
+After clearing denominators the two points together cost at most `4 D_o D_r ε‖w‖₁`,
+with `D_o ≤ 2` and `D_r ≤ 13`. At paired contact the linear map
+`S ↦ c×S + ρ c×(c×S)` takes coordinate errors to at most `10ε`. Thus the same margin
+`128ε‖w‖₁` covers both the ordinary gap and the divided gap `2L`, before multiplying by
+the integer chart scale. The domain tests allow `9ε` in the trace for the error in `g_k`.
 
 ## Why chart 4 and the bias
 

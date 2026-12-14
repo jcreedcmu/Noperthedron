@@ -9,8 +9,8 @@ public import Cayley.Soundness.Tables.TrigTable
 # The checker's approximate data
 
 The integer vertices `vtxZ` (over `2^160`, computed from the integer trigonometric tables and
-the rounded points `C₁, C₂, C₃`) are within `ε = 2⁻⁶⁰` of the true vertices, the tabulated
-symmetries `gHat` are within `ε` of the true rotations, and `τ` permutes the `C3` copies
+the rounded points `C₁, C₂, C₃`) are within `2⁻⁶¹` of the true vertices, the tabulated
+symmetries `gHat` are within `2⁻⁶⁰` of the true rotations, and `τ` permutes the `C3` copies
 exactly as `tauPair` says.
 -/
 
@@ -60,12 +60,6 @@ theorem rot_err {c s ch sh x y xh yh e e' : ℝ} (hc : |c - ch| ≤ e) (hs : |s 
     rw [this]; calc _ ≤ |s * x - sh * xh| + |c * y - ch * yh| := abs_add_le _ _
       _ ≤ _ := by linarith
 
-/-- `2^80 Cᵢ`, rounded to integers. -/
-def cTab : ℕ → ℤ × ℤ × ℤ
-  | 0 => (708575083310368564287871, 0, 979501397978893732372791)
-  | 1 => (801848825678901923219191, 738284818130756748970184, 481267276890486254372654)
-  | _ => (990592611655862735853342, 640514902742640119587028, 148772163457966633721405)
-
 theorem cTab_err (i : ℕ) (hi : i < 3) :
     |Cpt ⟨i, hi⟩ 0 - ((cTab i).1 : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 80 ∧
     |Cpt ⟨i, hi⟩ 1 - ((cTab i).2.1 : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 80 ∧
@@ -74,19 +68,11 @@ theorem cTab_err (i : ℕ) (hi : i < 3) :
   interval_cases i <;>
     simp [Cpt, C1R, C2R, C3R, C1, C2, C3, cTab, abs_le] <;> norm_num
 
-/-- The integer vertex with checker index `t`, over `2^160`: `(-1)^ℓ R̂z(2πk/15) Ĉᵢ`. -/
-def vtxZ (t : ℕ) : ℤ × ℤ × ℤ :=
-  let c := cosM (t / 6)
-  let s := sinM (t / 6)
-  let p := cTab (t % 3)
-  let sg : ℤ := if t % 6 / 3 = 0 then 1 else -1
-  (sg * (c * p.1 - s * p.2.1), sg * (s * p.1 + c * p.2.1), sg * (p.2.2 * 2 ^ 80))
-
 /-- An integer triple as a real vector. -/
 def svec (S : ℤ × ℤ × ℤ) : Fin 3 → ℝ := ![(S.1 : ℝ), S.2.1, S.2.2]
 
 theorem vertex_approx (t : ℕ) (ht : t < 90) (i : Fin 3) :
-    |vtx t i - svec (vtxZ t) i / 2 ^ 160| ≤ 1 / 2 ^ 60 := by
+    |vtx t i - svec (vtxZ t) i / 2 ^ 160| ≤ 1 / 2 ^ 61 := by
   set k := t / 6
   set l := t % 6 / 3
   set ci := t % 3
@@ -101,8 +87,8 @@ theorem vertex_approx (t : ℕ) (ht : t < 90) (i : Fin 3) :
   have hsb : |sin (2 * π * k / 15)| ≤ 1 := abs_sin_le_one _
   obtain ⟨h0, h1, h2, hb0, hb1⟩ := cTab_err ci hci
   obtain ⟨r1, r2⟩ := rot_err hcos hsin h0 h1 hcb hsb hb0 hb1
-  have hsmall : 2 * (1 / 2 ^ 71 + 1 / 2 ^ 80 : ℝ) ≤ 1 / 2 ^ 60 := by norm_num
-  have hsmall' : (1 / 2 ^ 80 : ℝ) ≤ 1 / 2 ^ 60 := by norm_num
+  have hsmall : 2 * (1 / 2 ^ 71 + 1 / 2 ^ 80 : ℝ) ≤ 1 / 2 ^ 61 := by norm_num
+  have hsmall' : (1 / 2 ^ 80 : ℝ) ≤ 1 / 2 ^ 61 := by norm_num
   -- the tabulated vertex, coordinate by coordinate
   set sg : ℝ := if l = 0 then 1 else -1
   have e0 : svec (vtxZ t) 0 / 2 ^ 160 = sg * ((cosM k : ℝ) / 2 ^ 80 * ((cTab ci).1 / 2 ^ 80) -
@@ -119,7 +105,7 @@ theorem vertex_approx (t : ℕ) (ht : t < 90) (i : Fin 3) :
     intro a b c
     rcases (by omega : l = 0 ∨ l = 1) with h | h <;> ext j <;> fin_cases j <;> simp [sg, h]
   have hsg : |sg| = 1 := by simp only [sg]; split_ifs <;> simp
-  have key : ∀ a b : ℝ, |a - b| ≤ 1 / 2 ^ 60 → |sg * a - sg * b| ≤ 1 / 2 ^ 60 := fun a b h => by
+  have key : ∀ a b : ℝ, |a - b| ≤ 1 / 2 ^ 61 → |sg * a - sg * b| ≤ 1 / 2 ^ 61 := fun a b h => by
     rw [← mul_sub, abs_mul, hsg, one_mul]; exact h
   unfold vtx
   rw [hidx, exactVertex_eq_vec]
