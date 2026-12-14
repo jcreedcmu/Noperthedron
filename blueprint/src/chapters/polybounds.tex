@@ -1,7 +1,7 @@
 \chapter{Lower bounds of polynomials}
 \label{chap:polybounds}
 
-The polynomial tests ask whether $p(t)\ge m$ throughout $[-1,1]^5$.
+The polynomial tests for the two supporting normals ask whether $p(t)\ge m$ throughout $[-1,1]^3$.
 Each polynomial has integer coefficients and degree at most two in each
 variable. This allows a single Bernstein transform for all the tests.
 
@@ -10,13 +10,13 @@ variable. This allows a single Bernstein transform for all the tests.
 \lean{Cayley.Pack.PE, Cayley.Pack.PE.ev, Cayley.Pack.PE.nrm}
 \leanok
 A \emph{polynomial expression} is a term built from integer constants, the variables
-$t_0, \dots, t_4$, addition, subtraction and multiplication. It can be evaluated in any
+$t_0, \dots, t_2$, addition, subtraction and multiplication. It can be evaluated in any
 commutative ring. Its \emph{norm} is computed by replacing every constant by its
 absolute value, replacing subtraction by addition and evaluating at $t = (1, \dots, 1)$. It bounds the sum of the absolute
 values of the coefficients of the polynomial.
 \end{definition}
 
-The leaf tests are written once, generically in the arithmetic: the same definition,
+The support polynomials are written once, generically in the arithmetic: the same definition,
 instantiated with integers, is the checker; instantiated with polynomial expressions it
 produces $p$; instantiated with reals it gives the geometric quantity. Maps that commute
 with the ring operations commute with the generic definitions, which relates the three
@@ -37,9 +37,9 @@ The $\beta_\kappa$ are nonnegative on $[-1, 1]$ and sum to $1$.
 \lean{Cayley.Pack.bT, Cayley.Checker.bern3}
 \leanok
 \uses{def:pe}
-The \emph{Bernstein coefficients} of a polynomial of degree at most $2$ in each of five
+The \emph{Bernstein coefficients} of a polynomial of degree at most $2$ in each of three
 variables are obtained by applying the transformation $(a_0, a_1, a_2) \mapsto (b_0, b_1, b_2)$
-along each variable in turn. There are $3^5 = 243$ of them.
+along each variable in turn. There are $3^3 = 27$ of them.
 \end{definition}
 
 \begin{theorem}[Bernstein bound]
@@ -48,7 +48,7 @@ along each variable in turn. There are $3^5 = 243$ of them.
 \leanok
 \uses{def:bernstein}
 If every Bernstein coefficient of $p$ is at least $m$, then $p(t) \ge m$ for all
-$t \in [-1,1]^5$.
+$t \in [-1,1]^3$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -98,7 +98,7 @@ the coefficient is nonnegative. Masks select groups of digits.
 \lean{Cayley.Pack.bern3_pv, Cayley.Pack.bernGE_spec}
 \leanok
 \uses{lem:kronecker, def:bernstein}
-If $243\|p\|+2^{278}\le 2^{287}$ and $|m|<2^{278}$, the packed transform
+If $27\|p\|+2^{278}\le 2^{287}$ and $|m|<2^{278}$, the packed transform
 returns the packed Bernstein coefficients. A Bernstein test that passes therefore
 certifies that every Bernstein coefficient is at least $m$.
 \end{lemma}
@@ -123,12 +123,12 @@ extraction of the top bit of every digit all act digit by digit.
 Induction on $n$.
 \end{proof}
 
-The checker uses $W=288$ and $r_i=3$ in each coordinate. The same
-$3^5=243$ slots suffice for support, chart and orbit comparisons.
+The checker uses $W=288$ and $r_i=3$ in each coordinate. This gives
+$3^3=27$ slots for the three rotation variables.
 
 \begin{lemma}[Norm guard]
 \label{lem:norm_guard}
-\lean{Cayley.bern_room, Cayley.Projective.polynomial_norm, Cayley.Projective.orbitPE_nrm, Cayley.chartPE_nrm}
+\lean{Cayley.bern_room, Cayley.Projective.polynomial_norm}
 \leanok
 \uses{def:pe}
 The integer norm computation gives the expression norm. A norm below
@@ -137,6 +137,6 @@ $2^{278}$ leaves enough room for the Bernstein transform and threshold.
 \begin{proof}
 \leanok
 The norm operations commute with the generic polynomial formulas.
-Each transformed coefficient sums at most 243 signed coefficients. Thus
-$243\|p\|+2^{278}\le244\cdot 2^{278}<2^{287}$.
+Each transformed coefficient sums at most 27 signed coefficients. Thus
+$27\|p\|+2^{278}\le28\cdot 2^{278}<2^{287}$.
 \end{proof}

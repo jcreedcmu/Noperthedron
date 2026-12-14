@@ -55,7 +55,7 @@ jobs:
       # Aim for a normal run under 20 minutes on one CPU. Restrict the
       # library in this checkout so the build, checkdecls (which
       # imports every library root), and API docs all use the same small target.
-      # The regular lakefile still checks all 15 roots with `lake build`.
+      # The regular lakefile still checks all 12 roots with `lake build`.
       - name: Select one root for the CI kernel check
         run: |
           grep -Fx 'roots = ["CayleyKernel.Main"]' lakefile.toml

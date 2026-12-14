@@ -6,9 +6,9 @@ public import Cayley.Soundness.Tables.Trig
 @[expose] public section
 
 /-!
-# Symmetry reduction and choice of chart
+# Symmetry reduction
 
-Restrict the viewing row to a wedge, maximize the orbit score, then choose a Cayley chart.
+Restrict the viewing row to a wedge and maximize a score on the remaining finite orbit.
 -/
 
 namespace Cayley
@@ -133,14 +133,14 @@ theorem halfPower_mul {s : Matrix (Fin 3) (Fin 3) ℝ}
           Matrix.mul_one, SO3_transpose_mul hs]
 
 /-- Choose the best orbit representative without fixing a coordinate system on the screen. -/
-theorem step_orbit_for {s Ri : Matrix (Fin 3) (Fin 3) ℝ}
+theorem step_orbit_for (score : Matrix (Fin 3) (Fin 3) ℝ → ℝ) {s Ri : Matrix (Fin 3) (Fin 3) ℝ}
     (hs : s ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ)
     (hRi : Ri ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) (h : RupPair s Ri) :
     ∃ Ri' ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ, RupPair s Ri' ∧
-      ∀ (e : Bool) (k : ℕ), Fsc (halfPower s e * (sᵀ * Ri') * gR k) ≤ Fsc (sᵀ * Ri') := by
+      ∀ (e : Bool) (k : ℕ), score (halfPower s e * (sᵀ * Ri') * gR k) ≤ score (sᵀ * Ri') := by
   set Q := sᵀ * Ri
   obtain ⟨⟨e0, k0⟩, -, hmax⟩ := Finset.exists_max_image Finset.univ
-    (fun ek : Bool × Fin 15 => Fsc (halfPower s ek.1 * Q * gR ek.2)) Finset.univ_nonempty
+    (fun ek : Bool × Fin 15 => score (halfPower s ek.1 * Q * gR ek.2)) Finset.univ_nonempty
   set Ri' := (if e0 then ZR else 1) * Ri * gR k0
   have hS := SO3_mul_transpose hs
   have hQ' : sᵀ * Ri' = halfPower s e0 * Q * gR k0 := by
@@ -164,90 +164,10 @@ theorem step_orbit_for {s Ri : Matrix (Fin 3) (Fin 3) ℝ}
     rw [hQ']
     have := hmax ⟨xor e0 e, ⟨(k0.val + k) % 15, Nat.mod_lt _ (by norm_num)⟩⟩ (Finset.mem_univ _)
     simp only at this
-    calc Fsc (halfPower s e * (halfPower s e0 * Q * gR k0) * gR k)
-        = Fsc (halfPower s (xor e0 e) * Q * gR ((k0.val + k) % 15)) := by
+    calc score (halfPower s e * (halfPower s e0 * Q * gR k0) * gR k)
+        = score (halfPower s (xor e0 e) * Q * gR ((k0.val + k) % 15)) := by
           rw [gR_mod, ← gR_mul, ← halfPower_mul hs]; simp only [Matrix.mul_assoc]
       _ ≤ _ := this
-
-/-! ## Step C: the chart -/
-
-theorem chartB_transpose_mul_self (j : ℕ) : (chartB j)ᵀ * chartB j = 1 :=
-  SO3_transpose_mul (chartB_mem_SO3 j)
-
-theorem klein_trace_sum (X : Matrix (Fin 3) (Fin 3) ℝ) :
-    Matrix.trace ((chartB 0)ᵀ * X) + Matrix.trace ((chartB 1)ᵀ * X) +
-      Matrix.trace ((chartB 2)ᵀ * X) + Matrix.trace ((chartB 3)ᵀ * X) = 0 := by
-  simp [chartB, Matrix.trace, Matrix.mul_apply, Fin.sum_univ_three]
-  ring
-
-theorem klein_mul (j m : ℕ) (hj : j < 4) (hm : m < 4) (X : Matrix (Fin 3) (Fin 3) ℝ) :
-    (chartB (j ^^^ m))ᵀ * (chartB j * X) = chartB m * X := by
-  rw [← Matrix.mul_assoc]
-  congr 1
-  interval_cases j <;> interval_cases m <;>
-    (ext a b; fin_cases a <;> fin_cases b <;> simp [chartB, Matrix.mul_apply, Fin.sum_univ_three])
-
-theorem trace_diag_mul_cay (a b c x y z : ℝ) :
-    Matrix.trace (!![a, 0, 0; 0, b, 0; 0, 0, c] * cayleyMatrix x y z) =
-      (a * (1 + x ^ 2 - y ^ 2 - z ^ 2) + b * (1 - x ^ 2 + y ^ 2 - z ^ 2) +
-        c * (1 - x ^ 2 - y ^ 2 + z ^ 2)) / cayleyDenom x y z := by
-  simp [Matrix.trace, cayleyMatrix, Fin.sum_univ_three]
-  ring
-
-theorem step_chart (Q : Matrix (Fin 3) (Fin 3) ℝ) (hQ : Q ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ) :
-    ∃ j < 5, ∃ r : Fin 3 → ℝ, Q = Qm j r ∧
-      (∀ k < 5, Matrix.trace ((chartB k)ᵀ * Q) ≤ Matrix.trace ((chartB j)ᵀ * Q)) ∧
-      ∀ i, |r i| ≤ (if j = 4 then 2 else 1) := by
-  obtain ⟨j, -, hmax⟩ := Finset.exists_max_image Finset.univ
-    (fun k : Fin 5 => Matrix.trace ((chartB k)ᵀ * Q)) Finset.univ_nonempty
-  have hmax' : ∀ k < 5, Matrix.trace ((chartB k)ᵀ * Q) ≤ Matrix.trace ((chartB j)ᵀ * Q) :=
-    fun k hk => hmax ⟨k, hk⟩ (Finset.mem_univ _)
-  have hnn : 0 ≤ Matrix.trace ((chartB j)ᵀ * Q) := by
-    have := klein_trace_sum Q
-    have h0 := hmax' 0 (by norm_num)
-    have h1 := hmax' 1 (by norm_num)
-    have h2 := hmax' 2 (by norm_num)
-    have h3 := hmax' 3 (by norm_num)
-    linarith
-  have hA : (chartB j)ᵀ * Q ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ := by
-    exact Submonoid.mul_mem _ (SO3_transpose_mem (chartB_mem_SO3 j)) hQ
-  obtain ⟨x, y, z, hr, hxyz⟩ := exists_cayleyMatrix_of_trace_nonneg _ hA hnn
-  set r : Fin 3 → ℝ := ![x, y, z]
-  have hQr : Q = Qm j r := by
-    have hB := SO3_mul_transpose (chartB_mem_SO3 j)
-    simp only [Qm, cayV, r, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.head_cons, Matrix.tail_cons]
-    rw [← hxyz, ← Matrix.mul_assoc, hB, Matrix.one_mul]
-  refine ⟨j, j.isLt, r, hQr, hmax', ?_⟩
-  by_cases hj4 : (j : ℕ) = 4
-  · simp only [hj4, ite_true]
-    intro i
-    have hsq : r i ^ 2 ≤ 4 := by
-      fin_cases i <;> simp [r] <;> nlinarith [sq_nonneg x, sq_nonneg y, sq_nonneg z]
-    rw [abs_le]; constructor <;> nlinarith [sq_nonneg (r i - 2), sq_nonneg (r i + 2)]
-  · simp only [hj4, ite_false]
-    have hj : (j : ℕ) < 4 := by omega
-    -- trace(C_m cay) ≤ trace(cay) for the three non-identity Klein elements
-    have hc : ∀ m, 0 < m → m < 4 →
-        Matrix.trace (chartB m * cayV r) ≤ Matrix.trace (cayV r) := by
-      intro m hm0 hm4
-      have hk := hmax' (j ^^^ m) (by
-        have : j.val ^^^ m < 4 := Nat.xor_lt_two_pow (n := 2) hj hm4
-        omega)
-      rw [hQr, Qm, klein_mul _ _ hj hm4, ← Matrix.mul_assoc, chartB_transpose_mul_self,
-        Matrix.one_mul] at hk
-      exact hk
-    have h1 := hc 1 (by norm_num) (by norm_num)
-    have h2 := hc 2 (by norm_num) (by norm_num)
-    have h3 := hc 3 (by norm_num) (by norm_num)
-    have hd := cayleyDenom_pos x y z
-    have ht := trace_cayleyMatrix x y z
-    simp only [chartB, cayV, r, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-      Matrix.head_cons, Matrix.tail_cons, trace_diag_mul_cay, ht] at h1 h2 h3
-    rw [div_le_div_iff_of_pos_right hd] at h1 h2 h3
-    intro i
-    rw [abs_le]
-    fin_cases i <;> simp [r] <;> constructor <;> nlinarith
 
 end Cayley
 

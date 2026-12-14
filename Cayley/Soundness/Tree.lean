@@ -18,7 +18,7 @@ open Cayley.Checker Noperthedron
 
 /-- The invariants of the boxes produced by the walk. -/
 structure Inv (b : Box) : Prop where
-  chart : b.chart < 5
+  chart : b.chart < 2
   face : b.face < 6
   lenc : b.c.length = 5
   lenh : b.h.length = 5
@@ -189,13 +189,6 @@ theorem exists_face (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R) :
     fin_cases a <;> funext i <;> fin_cases i <;> first | rfl | exact hs.symm
   · refine ⟨2 * a.val + 1, by omega, ?_⟩
     fin_cases a <;> funext i <;> fin_cases i <;> first | rfl | exact hs.symm
-
-/-! ## The root boxes -/
-
-theorem rootBox_chart (i : ℕ) :
-    (rootBox i).chart = (if i < 3 then i + 1 else if i < 9 then 0 else 4) ∧
-      (rootBox i).face = (if i < 3 then 0 else if i < 9 then i - 3 else i - 9) := by
-  simp only [rootBox]; split_ifs <;> exact ⟨rfl, rfl⟩
 
 end Cayley
 

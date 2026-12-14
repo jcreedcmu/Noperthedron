@@ -8,14 +8,9 @@
 \lean{Cayley.Checker.rootBox}
 \leanok
 \uses{def:box}
-There are 15 root boxes, all with $(u, v) \in [0,1]^2$:
-\begin{itemize}
-\item charts $1, 2, 3$ with $r \in [-1, 1]^3$;
-\item chart $0$, one box for each face $f$, with $(s_0, s_1) \in [-1,1]^2$ and
-  $\rho \in [0, 1]$;
-\item chart $4$, one box for each face $f$, with $(s_0, s_1) \in [-1,1]^2$ and
-  $\rho \in [0, 2]$.
-\end{itemize}
+Each of the two charts has six root boxes, one per face.
+Each has $(u,v)\in[0,1]^2$ and $(s_0,s_1)\in[-1,1]^2$.
+The radial intervals are $[0,17/16]$ in chart zero and $[0,1]$ in chart one.
 \end{definition}
 
 \begin{lemma}[Coverage]
@@ -28,8 +23,9 @@ Every reduced $(u, v, j, r)$ is an admissible point of one of the root boxes of 
 \begin{proof}
 \leanok
 The view already lies in the unit square.
-In charts 1--3, $|r_i| \le 1$. In charts 0 and 4, Lemma~\ref{lem:exists_face} writes
-$r = \rho\, c_f(s_0, s_1)$ with $0 \le \rho \le 1$ or $0 \le \rho \le 2$.
+Apply Lemma~\ref{lem:exists_face} to $(r_0,r_1,2r_2)$ with the bound
+$R_j$ of Lemma~\ref{lem:step_chart}. Scaling the last component back by
+one half gives the required coordinates.
 \end{proof}
 
 \section{The tree walk}
@@ -115,7 +111,7 @@ the leaf checks.
 \lean{Cayley.kernel_sound}
 \leanok
 \uses{thm:reduction, lem:cover, thm:walk, thm:two_normals, def:certified}
-If each of the 15 root boxes is certified, then $\PPP$ is not Rupert.
+If each of the 12 root boxes is certified, then $\PPP$ is not Rupert.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -134,7 +130,7 @@ nonempty interior that is not Rupert.
 \end{theorem}
 \begin{proof}
 \leanok
-Apply Theorem~\ref{thm:kernel_sound} to the 15 certificates assembled using
+Apply Theorem~\ref{thm:kernel_sound} to the 12 certificates assembled using
 Lemma~\ref{lem:certified_split}, then use Lemma~\ref{lemma:nopert_interior}.
 The final Lean proofs are in
 \href{https://github.com/jcreedcmu/Noperthedron/blob/main/CayleyKernel/Main.lean}{\texttt{CayleyKernel/Main.lean}}.

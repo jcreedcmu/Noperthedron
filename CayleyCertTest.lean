@@ -1,6 +1,8 @@
 module
 
 import all Cayley.Checker.Tree
+import all Cayley.Checker.Orbit
+import all Cayley.Checker.Quat
 import all Cayley.Checker.Leaf
 import all Cayley.Checker.Data
 import all Cayley.Checker.Geometry
@@ -20,30 +22,46 @@ private def outside := #[V.mk 2 0 0]
 #guard (normal #[view 1 0] outside 90 (-1)).isNone
 
 -- On chart 0, ρ = 0 gives identical projections for every outer view.
-#guard match probe 3 #[0.25, 0.1, -0.1, 0.3, 0] with
+#guard match probe 0 #[0.25, 0.1, -0.1, 0.3, 0] with
   | .ok (gap, _, _) => gap.abs < 1e-12
   | .error _ => false
-#guard (probe 3 #[0.25, 0.1, -0.1, 0.3, -0.1]).toOption.isNone
+#guard (probe 0 #[0.25, 0.1, -0.1, 0.3, -0.1]).toOption.isNone
+
+-- Face 0 has a fixed x coordinate. Its second free coordinate is halved.
+#guard (probe 0 #[0.25, 0.1, 0, 0.5, 1.0625]).toOption.isSome
+#guard (probe 6 #[0.25, 0.1, 0, 0.5, 1.0625]).toOption.isNone
+#guard (probe 12 #[0, 0, 0, 0, 0]).toOption.isNone
+
+-- A witness in each chart, with and without the viewing half-turn.
+-- Reversing the common sign must make the same corner checks fail.
+private def signedTest (b : Cayley.Checker.Box) (code : Nat) :=
+  Cayley.Checker.domain b code && !Cayley.Checker.domain b ((code + 60) % 120)
+#guard signedTest ⟨0,0,9,[64,256,-320,-448,187],[64,256,64,64,17]⟩ 76
+#guard signedTest ⟨0,0,9,[240,384,-480,-64,255],[16,128,32,64,17]⟩ 99
+#guard signedTest ⟨1,0,5,[2,16,-20,-28,11],[2,16,4,4,1]⟩ 77
+#guard signedTest ⟨1,0,5,[15,24,-28,-8,13],[1,8,4,8,1]⟩ 54
 
 -- Every token kind, both signs, mixed whitespace and the exact root count.
 private def sample := "S2 S3 W4:0:0:4:-5:4:1:7:0:1:-2 D7 W1:2:3:5:-1:-1:0:8:6:7:8 "
-private def rest := String.join (List.replicate 14 "D1 ")
-#guard (parseAll ("  P1 " ++ sample ++ "\n" ++ rest)).toOption.map
+private def rest := String.join (List.replicate 11 "D1 ")
+#guard (parseAll ("  P2 " ++ sample ++ "\n" ++ rest)).toOption.map
   (fun ts => ts.foldl encode "") == some (sample ++ rest)
+#guard (parseAll ("P1 " ++ sample ++ rest)).toOption.isNone
+#guard (parseAll ("P2 D120 " ++ rest)).toOption.isNone
 #guard (parseAll (sample ++ rest)).toOption.isNone
-#guard (parseAll ("P1 " ++ rest)).toOption.isNone
-#guard (parseAll ("P1 " ++ sample ++ rest ++ "D1")).toOption.isNone
-#guard (parseAll ("P1 S5 D0 D0 " ++ rest)).toOption.isNone
-#guard (parseAll ("P1 W1:0:0:4:-5:4:1 " ++ rest)).toOption.isNone
-#guard (parseAll ("P1 D2x " ++ rest)).toOption.isNone
-#guard (parseAll ("P1 G4:-5:4 " ++ rest)).toOption.isNone
+#guard (parseAll ("P2 " ++ rest)).toOption.isNone
+#guard (parseAll ("P2 " ++ sample ++ rest ++ "D1")).toOption.isNone
+#guard (parseAll ("P2 S5 D0 D0 " ++ rest)).toOption.isNone
+#guard (parseAll ("P2 W1:0:0:4:-5:4:1 " ++ rest)).toOption.isNone
+#guard (parseAll ("P2 D2x " ++ rest)).toOption.isNone
+#guard (parseAll ("P2 G4:-5:4 " ++ rest)).toOption.isNone
 
 -- Simulate parallel jobs with the piece index as a leaf label. Check the
 -- complete preorder, including the four levels above the searched pieces.
 #eval show IO Unit from do
   let jobs := (Array.range 16).map fun i => Task.pure (.ok (({ dom := 1 } : Stats), s!"D{i} "))
   let (s, text) ← assemble 0 0 jobs true (pieceAxes 0)
-  let expected := "S4 S2 S3 S0 D0 D1 S0 D2 D3 S3 S0 D4 D5 S0 D6 D7 " ++
-    "S2 S3 S0 D8 D9 S0 D10 D11 S3 S0 D12 D13 S0 D14 D15 "
+  let expected := "S2 S3 S4 S0 D0 D1 S0 D2 D3 S4 S0 D4 D5 S0 D6 D7 " ++
+    "S3 S4 S0 D8 D9 S0 D10 D11 S4 S0 D12 D13 S0 D14 D15 "
   unless text == expected && s.dom == 16 do
     throw <| IO.userError "incorrect piece assembly"

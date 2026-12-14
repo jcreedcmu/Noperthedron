@@ -18,47 +18,47 @@ namespace Cayley.Pack
 open MvPolynomial
 
 structure Layout where
-  r : Fin 5 → ℕ
-  s : Fin 5 → ℕ
+  r : Fin 3 → ℕ
+  s : Fin 3 → ℕ
   n : ℕ
 
 namespace Layout
 
 variable (L : Layout)
 
-def idx (m : Fin 5 → ℕ) : ℕ := m 0 * L.s 0 + m 1 * L.s 1 + m 2 * L.s 2 + m 3 * L.s 3 + m 4 * L.s 4
+def idx (m : Fin 3 → ℕ) : ℕ := m 0 * L.s 0 + m 1 * L.s 1 + m 2 * L.s 2
 
-def dig (j : ℕ) (i : Fin 5) : ℕ := j / L.s i % L.r i
+def dig (j : ℕ) (i : Fin 3) : ℕ := j / L.s i % L.r i
 
 /-- The exponent vector of slot `j`. -/
-noncomputable def digF (j : ℕ) : Fin 5 →₀ ℕ := Finsupp.equivFunOnFinite.symm (L.dig j)
+noncomputable def digF (j : ℕ) : Fin 3 →₀ ℕ := Finsupp.equivFunOnFinite.symm (L.dig j)
 
 /-- The mixed-radix facts, checked by `decide` for each concrete layout. -/
 structure Good : Prop where
   idx_dig : ∀ j < L.n, L.idx (L.dig j) = j
-  dig_idx : ∀ m : Fin 5 → ℕ, (∀ i, m i < L.r i) → L.idx m < L.n ∧ ∀ i, L.dig (L.idx m) i = m i
+  dig_idx : ∀ m : Fin 3 → ℕ, (∀ i, m i < L.r i) → L.idx m < L.n ∧ ∀ i, L.dig (L.idx m) i = m i
 
 variable {L}
 
-theorem sum_support_eq {R : Type*} [AddCommMonoid R] (hL : L.Good) (p : MvPolynomial (Fin 5) ℤ)
-    (hbox : ∀ m ∈ p.support, ∀ i, m i < L.r i) (H : (Fin 5 →₀ ℕ) → ℤ → R)
+theorem sum_support_eq {R : Type*} [AddCommMonoid R] (hL : L.Good) (p : MvPolynomial (Fin 3) ℤ)
+    (hbox : ∀ m ∈ p.support, ∀ i, m i < L.r i) (H : (Fin 3 →₀ ℕ) → ℤ → R)
     (H0 : ∀ m, H m 0 = 0) :
     ∑ m ∈ p.support, H m (p.coeff m) =
       ∑ j ∈ Finset.range L.n, H (L.digF j) (p.coeff (L.digF j)) := by
   classical
   have hdi : ∀ m ∈ p.support, L.digF (L.idx m) = m := fun m hm => by
     ext i; exact (hL.dig_idx m (hbox m hm)).2 i
-  have hsub : p.support.image (fun m : Fin 5 →₀ ℕ => L.idx m) ⊆ Finset.range L.n := by
+  have hsub : p.support.image (fun m : Fin 3 →₀ ℕ => L.idx m) ⊆ Finset.range L.n := by
     intro j hj
     obtain ⟨m, hm, rfl⟩ := Finset.mem_image.1 hj
     exact Finset.mem_range.2 (hL.dig_idx m (hbox m hm)).1
-  have hzero : ∀ j ∈ Finset.range L.n, j ∉ p.support.image (fun m : Fin 5 →₀ ℕ => L.idx m) →
+  have hzero : ∀ j ∈ Finset.range L.n, j ∉ p.support.image (fun m : Fin 3 →₀ ℕ => L.idx m) →
       H (L.digF j) (p.coeff (L.digF j)) = 0 := by
     intro j hj hni
     have : L.digF j ∉ p.support := fun hm =>
       hni (Finset.mem_image.2 ⟨_, hm, hL.idx_dig j (Finset.mem_range.1 hj)⟩)
     rw [notMem_support_iff.1 this, H0]
-  have hinj : Set.InjOn (fun m : Fin 5 →₀ ℕ => L.idx m) p.support := by
+  have hinj : Set.InjOn (fun m : Fin 3 →₀ ℕ => L.idx m) p.support := by
     intro a ha b hb hab
     rw [← hdi a ha, ← hdi b hb]; exact congrArg _ hab
   rw [← Finset.sum_subset hsub hzero, Finset.sum_image hinj]
@@ -74,7 +74,7 @@ theorem fits_box {e : PE} (h : Fits L e) : ∀ m ∈ e.mv.support, ∀ i, m i < 
   fun m hm i => lt_of_le_of_lt (PE.support_deg e m hm i) (h i)
 
 theorem ev_eq_sum {R : Type*} [CommRing R] (hL : L.Good) {e : PE} (h : Fits L e)
-    (v : Fin 5 → R) :
+    (v : Fin 3 → R) :
     e.ev v = ∑ j ∈ Finset.range L.n, (L.cf e j : R) * ∏ i, v i ^ L.dig j i := by
   rw [PE.ev_eq_eval₂, coe_eval₂Hom, eval₂_eq']
   exact sum_support_eq hL e.mv (fits_box h) (fun m z => (Int.castRingHom R z) * ∏ i, v i ^ m i)
@@ -87,7 +87,7 @@ theorem ev_kron (hL : L.Good) {e : PE} (h : Fits L e) (W : ℕ) :
   refine Finset.sum_congr rfl fun j hj => ?_
   congr 1
   simp only [← pow_mul]
-  rw [Fin.prod_univ_five, ← pow_add, ← pow_add, ← pow_add, ← pow_add]
+  rw [Fin.prod_univ_three, ← pow_add, ← pow_add]
   congr 1
   have hj' := hL.idx_dig j (Finset.mem_range.1 hj)
   calc _ = W * L.idx (L.dig j) := by simp only [idx]; ring

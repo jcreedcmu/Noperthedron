@@ -11,7 +11,7 @@ public import Mathlib.Tactic.Linarith
 /-!
 # Polynomial expressions
 
-`PE` is a tiny syntax for integer polynomials in five variables. `PE.ev` evaluates it in any
+`PE` is a tiny syntax for integer polynomials in three variables. `PE.ev` evaluates it in any
 commutative ring; `PE.mv` is the polynomial itself. The syntactic degree `PE.deg` bounds every
 exponent of `PE.mv`, and `PE.nrm` bounds the sum of the absolute values of its coefficients.
 -/
@@ -22,7 +22,7 @@ open MvPolynomial
 
 inductive PE where
   | c (z : ℤ)
-  | x (i : Fin 5)
+  | x (i : Fin 3)
   | add (a b : PE)
   | sub (a b : PE)
   | mul (a b : PE)
@@ -30,7 +30,7 @@ inductive PE where
 namespace PE
 
 /-- Evaluation in a commutative ring. -/
-def ev {R : Type*} [CommRing R] (v : Fin 5 → R) : PE → R
+def ev {R : Type*} [CommRing R] (v : Fin 3 → R) : PE → R
   | c z => z
   | x i => v i
   | add a b => ev v a + ev v b
@@ -38,10 +38,10 @@ def ev {R : Type*} [CommRing R] (v : Fin 5 → R) : PE → R
   | mul a b => ev v a * ev v b
 
 /-- The polynomial. -/
-noncomputable def mv (e : PE) : MvPolynomial (Fin 5) ℤ := e.ev X
+noncomputable def mv (e : PE) : MvPolynomial (Fin 3) ℤ := e.ev X
 
 /-- Syntactic degree in variable `i`. -/
-def deg (i : Fin 5) : PE → ℕ
+def deg (i : Fin 3) : PE → ℕ
   | c _ => 0
   | x j => if j = i then 1 else 0
   | add a b => max (deg i a) (deg i b)
@@ -57,13 +57,13 @@ def nrm : PE → ℕ
   | mul a b => nrm a * nrm b
 
 theorem mv_c (z : ℤ) : (c z).mv = C z := by simp [mv, ev]
-theorem mv_x (i : Fin 5) : (x i).mv = X i := rfl
+theorem mv_x (i : Fin 3) : (x i).mv = X i := rfl
 theorem mv_add (a b : PE) : (add a b).mv = a.mv + b.mv := rfl
 theorem mv_sub (a b : PE) : (sub a b).mv = a.mv - b.mv := rfl
 theorem mv_mul (a b : PE) : (mul a b).mv = a.mv * b.mv := rfl
 
 /-- Evaluation is evaluation of the polynomial. -/
-theorem ev_eq_eval₂ {R : Type*} [CommRing R] (v : Fin 5 → R) (e : PE) :
+theorem ev_eq_eval₂ {R : Type*} [CommRing R] (v : Fin 3 → R) (e : PE) :
     e.ev v = eval₂Hom (Int.castRingHom R) v e.mv := by
   induction e with
   | c z => rw [mv_c, eval₂Hom_C]; simp [ev]
@@ -107,13 +107,13 @@ theorem support_deg (e : PE) : ∀ m ∈ e.mv.support, ∀ i, m i ≤ e.deg i :=
 /-! ## The `ℓ¹` norm of the coefficients -/
 
 /-- `Σ |coeff|`. -/
-noncomputable def l1 (p : MvPolynomial (Fin 5) ℤ) : ℤ := ∑ m ∈ p.support, |p.coeff m|
+noncomputable def l1 (p : MvPolynomial (Fin 3) ℤ) : ℤ := ∑ m ∈ p.support, |p.coeff m|
 
-theorem l1_eq_of_subset {p : MvPolynomial (Fin 5) ℤ} {s : Finset (Fin 5 →₀ ℕ)}
+theorem l1_eq_of_subset {p : MvPolynomial (Fin 3) ℤ} {s : Finset (Fin 3 →₀ ℕ)}
     (h : p.support ⊆ s) : l1 p = ∑ m ∈ s, |p.coeff m| :=
   Finset.sum_subset h fun m _ hm => by simp [notMem_support_iff.1 hm]
 
-theorem l1_add_le (p q : MvPolynomial (Fin 5) ℤ) : l1 (p + q) ≤ l1 p + l1 q := by
+theorem l1_add_le (p q : MvPolynomial (Fin 3) ℤ) : l1 (p + q) ≤ l1 p + l1 q := by
   have hs : (p + q).support ⊆ p.support ∪ q.support := support_add
   rw [l1_eq_of_subset hs, l1_eq_of_subset (Finset.subset_union_left (s₂ := q.support)),
     l1_eq_of_subset (Finset.subset_union_right (s₁ := p.support)), ← Finset.sum_add_distrib]
@@ -121,18 +121,18 @@ theorem l1_add_le (p q : MvPolynomial (Fin 5) ℤ) : l1 (p + q) ≤ l1 p + l1 q 
     have hc : (p + q).coeff m = p.coeff m + q.coeff m := by simp
     rw [hc]; exact abs_add_le _ _
 
-theorem l1_neg (p : MvPolynomial (Fin 5) ℤ) : l1 (-p) = l1 p := by
+theorem l1_neg (p : MvPolynomial (Fin 3) ℤ) : l1 (-p) = l1 p := by
   simp [l1, support_neg]
 
-theorem l1_sub_le (p q : MvPolynomial (Fin 5) ℤ) : l1 (p - q) ≤ l1 p + l1 q := by
+theorem l1_sub_le (p q : MvPolynomial (Fin 3) ℤ) : l1 (p - q) ≤ l1 p + l1 q := by
   rw [sub_eq_add_neg]; exact (l1_add_le _ _).trans (by rw [l1_neg])
 
-theorem l1_monomial (a : Fin 5 →₀ ℕ) (z : ℤ) : l1 (monomial a z) = |z| := by
+theorem l1_monomial (a : Fin 3 →₀ ℕ) (z : ℤ) : l1 (monomial a z) = |z| := by
   by_cases hz : z = 0
   · simp [hz, l1]
   · simp [l1, support_monomial, hz, coeff_monomial]
 
-theorem l1_sum_le {ι : Type*} (s : Finset ι) (f : ι → MvPolynomial (Fin 5) ℤ) :
+theorem l1_sum_le {ι : Type*} (s : Finset ι) (f : ι → MvPolynomial (Fin 3) ℤ) :
     l1 (∑ i ∈ s, f i) ≤ ∑ i ∈ s, l1 (f i) := by
   classical
   induction s using Finset.induction_on with
@@ -141,7 +141,7 @@ theorem l1_sum_le {ι : Type*} (s : Finset ι) (f : ι → MvPolynomial (Fin 5) 
     rw [Finset.sum_insert hi, Finset.sum_insert hi]
     exact (l1_add_le _ _).trans (by linarith)
 
-theorem l1_mul_le (p q : MvPolynomial (Fin 5) ℤ) : l1 (p * q) ≤ l1 p * l1 q := by
+theorem l1_mul_le (p q : MvPolynomial (Fin 3) ℤ) : l1 (p * q) ≤ l1 p * l1 q := by
   have hp : p = ∑ a ∈ p.support, monomial a (p.coeff a) := (support_sum_monomial_coeff p).symm
   have hq : q = ∑ b ∈ q.support, monomial b (q.coeff b) := (support_sum_monomial_coeff q).symm
   have hpq : p * q = ∑ a ∈ p.support, ∑ b ∈ q.support, monomial (a + b) (p.coeff a * q.coeff b) := by
@@ -174,7 +174,7 @@ theorem l1_le_nrm (e : PE) : l1 e.mv ≤ e.nrm := by
     have h2 : 0 ≤ l1 b.mv := Finset.sum_nonneg fun _ _ => abs_nonneg _
     exact mul_le_mul iha ihb h2 (by positivity)
 
-theorem abs_coeff_le_l1 (p : MvPolynomial (Fin 5) ℤ) (m : Fin 5 →₀ ℕ) : |p.coeff m| ≤ l1 p := by
+theorem abs_coeff_le_l1 (p : MvPolynomial (Fin 3) ℤ) (m : Fin 3 →₀ ℕ) : |p.coeff m| ≤ l1 p := by
   by_cases hm : m ∈ p.support
   · exact Finset.single_le_sum (f := fun m => |p.coeff m|) (fun _ _ => abs_nonneg _) hm
   · rw [notMem_support_iff.1 hm, abs_zero]

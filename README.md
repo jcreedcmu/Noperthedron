@@ -59,9 +59,11 @@ factoring out the radial coordinate handles contact at exact alignment.
 
 1. **Reduce the geometry.** [Shadow.lean](Cayley/Soundness/Reduction/Shadow.lean)
    uses central symmetry to eliminate the translation.
-   [Reduced.lean](Cayley/Soundness/Reduction/Reduced.lean) uses rotational symmetries
-   and five Cayley charts to restrict the remaining possibilities.
-   [Bridge.lean](Cayley/Soundness/Bridge.lean) shows that 15 boxes cover them.
+   [Reduced.lean](Cayley/Soundness/Reduction/Reduced.lean) restricts the view to a wedge.
+   [Zone.lean](Cayley/Soundness/Reduction/Zone.lean) chooses a symmetry representative
+   and one of two Cayley charts together by maximizing a quaternion score.
+   [Bridge.lean](Cayley/Soundness/Bridge.lean) covers each chart with six boxes,
+   one for each face of a cube of directions.
 2. **Find a certificate.** [CayleySearch.lean](CayleySearch.lean) uses floating-point
    arithmetic to search for a tree of subdivisions. Each leaf gives either a reason
    the box lies outside the reduced domain or two normals showing that an inner
@@ -69,7 +71,9 @@ factoring out the radial coordinate handles contact at exact alignment.
    vertex or a point on a segment between two vertices.
 3. **Check the certificate.** The [checker](Cayley/Checker/) uses exact integer
    arithmetic and imports no Mathlib modules.
-   [Leaf.lean](Cayley/Checker/Leaf.lean) checks the individual witnesses.
+   [Leaf.lean](Cayley/Checker/Leaf.lean) checks separation using the 27 quadratic Bernstein
+   coefficients in the three rotation variables. [Orbit.lean](Cayley/Checker/Orbit.lean)
+   checks a competing symmetry at the 32 corners of a five-dimensional box.
    [Tree.lean](Cayley/Checker/Tree.lean) defines what it means for a box to have an
    accepted tree. [Prove.lean](CayleyKernel/Prove.lean) asks the kernel to check
    subtrees of at most 16 leaves by reflexivity, then combines the results using
@@ -79,21 +83,21 @@ factoring out the radial coordinate handles contact at exact alignment.
    the [packed polynomial bounds](Cayley/Soundness/Pack/) and proves that
    [each leaf test](Cayley/Soundness/Leaf/) rules out a Rupert pose.
    [`Cayley.kernel_sound`](Cayley/Soundness/Main.lean) applies this result to
-   the 15 root boxes.
+   the 12 root boxes.
 
 `Cayley/Soundness/Reduction/CayleyMatrix.lean` is ported from
 [NopertTriakisTetrahedron](https://github.com/dwrensha/NopertTriakisTetrahedron) (Apache-2.0).
 
 ### Size of the case analysis
 
-The search produced 15 trees with **91,447 leaves** in a reference run.
-The 91,432 internal nodes bisect boxes along a single coordinate.
+The search produced 12 trees with **86,088 leaves** in a reference run.
+The 86,076 internal nodes bisect boxes along a single coordinate.
 
 | Leaf | Count | What it proves |
 | --- | ---: | --- |
-| Vertex witness | 60,802 | An inner vertex projects outside the interior of the outer shadow. |
-| Segment witness | 20,610 | A point between two inner vertices projects outside that interior. |
-| Domain | 10,035 | A better chart or orbit representative exists. |
+| Vertex witness | 58,558 | An inner vertex projects outside the interior of the outer shadow. |
+| Segment witness | 20,107 | A point between two inner vertices projects outside that interior. |
+| Domain | 7,423 | A fixed competitor beats the chosen quaternion score throughout the box. |
 
 ## Building
 
@@ -118,17 +122,17 @@ The final module prints the axioms of the theorem.
 
 ### Build performance
 
-A clean `lake build` took **2 min 3 s** on a 16-core machine with Lean 4.36.0
+A clean `lake build` took **1 min 52 s** on a 16-core machine with Lean 4.36.0
 and the default 16 threads. The run started with an empty project build
 directory and reused compiled dependencies. It included compiling the search,
-finding witnesses, proving soundness and kernel-checking all 15 roots.
-Peak memory was **4.83 GiB**, measured by sampling the sum of Linux
+finding witnesses, proving soundness and kernel-checking all 12 roots.
+Peak memory was **3.20 GiB**, measured by sampling the sum of Linux
 proportional set sizes across build processes every three seconds.
 
 ### Build options
 
 CI builds the general soundness proof and checks one root. Run `lake build`
-locally to check all 15 roots.
+locally to check all 12 roots.
 
 * `lake build Cayley` builds the general soundness theorem without running the case analysis.
 * `lake build CayleyKernel.Main` includes the case analysis. Lake caches each of the
@@ -154,14 +158,17 @@ lake exe cayleyCert export .cayley-data/projective_cover.txt
 lake exe cayleyCert check .cayley-data/projective_cover.txt
 ```
 
-The first command runs the same Lean search as the proof and writes all 15 trees
+The first command runs the same Lean search as the proof and writes all 12 trees
 in [preorder](Cayley/DESIGN.md#text-format). The second runs the integer checker
-natively. The kernel proof is independent of the file. The `P1` format uses new
-view coordinates and two 3D normals per witness. The existing
-`noperthedron-video/cayley-visualizer` reader needs an update to use it.
+natively. The kernel proof is independent of the file. The `P2` format
+stores two 3D normals per witness. Readers need the [root order, direction
+scaling and domain codes](Cayley/DESIGN.md#text-format) to reconstruct poses.
+The two normals and the view determine the plane normal. The plane passes
+through the transformed inner point. The `noperthedron-video` visualizer
+needs a reader update to load `P2` files.
 
 For search statistics without writing a file, run `lake exe cayleyCert search`.
-Append a root index (0–14) to search a single root. To inspect one pose, run
+Append a root index (0–11) to search a single root. To inspect one pose, run
 `lake exe cayleyCert probe 5 0.25 0.1 -0.1 0.3 0.15`. The five numbers after
 the root index are coordinates in that [root box](Cayley/Checker/Tree.lean).
 The reported edge violation is relative to the support of the outer shadow

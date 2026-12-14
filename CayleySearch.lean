@@ -35,22 +35,15 @@ def M.mul (a b : M) : M :=
   let t := b.transpose
   ⟨t.apply a.x, t.apply a.y, t.apply a.z⟩
 def M.scale (m : M) (s : Float) : M := ⟨m.x.scale s, m.y.scale s, m.z.scale s⟩
-@[inline] def inner (a b : M) : Float := dot a.x b.x + dot a.y b.y + dot a.z b.z
-
 def verts : Array V := vtxI.toArray.map fun (x, y, z) =>
   ⟨x.toFloat.scaleB (-80), y.toFloat.scaleB (-80), z.toFloat.scaleB (-80)⟩
 
-def matrix (m : I9) (den : Int) : M :=
+def matrix (m : Int × Int × Int × Int × Int × Int × Int × Int × Int) (den : Int) : M :=
   let (a, b, c, d, e, f, g, h, i) := m
   let r (x y z : Int) : V := ⟨x.toFloat, y.toFloat, z.toFloat⟩
   (M.mk (r a b c) (r d e f) (r g h i)).scale (1 / den.toFloat)
 
-def charts := (Array.range 5).map fun j => matrix (chartMI j) (chartKI j)
--- Follow the checker's ordering of the two score bases for each symmetry.
-def orbit := (Array.range 30).map fun i =>
-  let a := if i % 2 == 0 then 0 else 4
-  matrix (orbC (i / 2) a) (chartKI a * p2 80)
-
+def charts := (Array.range 2).map fun j => matrix (chartMI j) (chartKI j)
 /-- Values of x and x² at a quadratic Bernstein control. For an interval
 [l, h], the three controls of x² are l², lh, h². At the centre we also
 need ordinary evaluation, denoted by index 3. -/
@@ -78,11 +71,10 @@ def relative (b : Box) (a : Array Axis) (i j k : Nat) : M × Float :=
   let p := a[2]!.atIndex i
   let q := a[3]!.atIndex j
   let r := a[4]!.atIndex k
-  let (x, y, z, t) := if b.chart == 0 || b.chart == 4 then
-    let s : Coord := ⟨if b.face % 2 == 0 then 1 else -1, 1⟩
-    let (x, y, z) := gFace b.face s p q
-    (x, y, z, r)
-  else (p, q, r, Coord.mk 1 1)
+  let s : Coord := ⟨if b.face % 2 == 0 then 1 else -1, 1⟩
+  let (x, y, z) := gFace b.face s p q
+  let z : Coord := ⟨z.v/2,z.sq/4⟩
+  let t := r
   let xx := x.sq*t.sq
   let yy := y.sq*t.sq
   let zz := z.sq*t.sq
@@ -94,8 +86,6 @@ def relative (b : Box) (a : Array Axis) (i j k : Nat) : M × Float :=
      ⟨2*(xy+z.v*t.v), 1+yy-xx-zz, 2*(yz-x.v*t.v)⟩,
      ⟨2*(xz-y.v*t.v), 2*(yz+x.v*t.v), 1+zz-xx-yy⟩⟩
   (charts[b.chart]!.mul n, 1+xx+yy+zz)
-
-def target (q : M) (d : Float) := max (inner charts[0]! q) (inner charts[4]! q - d/8)
 
 /-- Upper or lower convex chain in the projection. -/
 def chain (points : Array V) : Array V := Id.run do
@@ -115,46 +105,46 @@ def chain (points : Array V) : Array V := Id.run do
 def unit (a : V) := a.scale (1 / (dot a a).sqrt)
 def view (u v : Float) : V := ⟨u, 57/128*u*v, 1-u⟩
 
-/-- One Bernstein control of the half-turn numerator and denominator. -/
-def turn (a : Array Axis) (i j : Nat) : M × Float :=
-  let u := a[0]!.atIndex i
-  let v := a[1]!.atIndex j
-  let xx := u.sq
-  let yy := u.sq * v.sq * (57*57/(128*128))
-  let zz := 1 - 2*u.v + xx
-  let xy := xx * v.v * (57/128)
-  let xz := u.v - xx
-  let yz := xz * v.v * (57/128)
-  let d := xx + yy + zz
-  (⟨⟨2*xx-d, 2*xy, 2*xz⟩, ⟨2*xy, 2*yy-d, 2*yz⟩, ⟨2*xz, 2*yz, 2*zz-d⟩⟩, d)
+abbrev H := Q4 Float
 
-def exclusion (b : Box) (a : Array Axis) (qs : Array (M × Float)) (q : M) (d : Float) :
-    Option Tree := Id.run do
-  let eps := 1e-10
-  let base := charts[b.chart]!
-  for i in [:5] do
-    let m := charts[i]!
-    if inner m q > inner base q + eps &&
-        qs.all (fun (n,_) => inner m n > inner base n + eps) then
-      return some (.dom (2+i))
-  let (h,den) := turn a 3 3
-  let hq := h.mul q
-  for k in [2:60] do
-    let m := Cayley.Search.orbit[k%30]!
-    let bias : Float := if k%2 == 0 then 0 else 0.125
-    let beats (r : M) (s : Float) := qs.all fun (n,e) =>
-      inner r n > s*(target n e + bias*e) + eps
+def base (j : Bool) : H :=
+  let q := Q4.base j
+  ⟨q.w.toFloat/1e10, q.x.toFloat/1e10, q.y.toFloat/1e10, q.z.toFloat/1e10⟩
+
+def tests := (Array.range 30).map fun i =>
+  let k := i/2
+  (base (i%2 == 1)).prod ⟨(cosM k).toFloat.scaleB (-80),0,0,-(sinM k).toFloat.scaleB (-80)⟩
+
+def exclusion (b : Box) (a : Array Axis) : Option Tree := Id.run do
+  let B := base (b.chart == 1)
+  let q (i : Nat) :=
+    let val (j : Nat) := (a[2+j]!.atIndex (if i == 8 then 3 else 2*(i/2^j%2))).v
+    let (x,y,z) := gFace b.face (if b.face%2 == 0 then 1 else -1) (val 0) (val 1)
+    B.prod ⟨1,x*val 2,y*val 2,z*val 2/2⟩
+  let n (i : Nat) : H :=
+    let v := unit (view (a[0]!.atIndex (if i == 4 then 3 else 2*(i/2))).v
+      (a[1]!.atIndex (if i == 4 then 3 else 2*(i%2))).v)
+    ⟨0,v.x,v.y,v.z⟩
+  let p := q 8
+  let h := (n 4).prod p
+  let qs := (Array.range 8).map q
+  let threshold := B.sq + 1e-9
+  for k in [:60] do
+    let t := tests[k%30]?.getD ⟨0,0,0,0⟩
+    let d := (if k < 30 then p else h).dot t
+    if d.abs <= threshold then continue
+    let w := if d < 0 then t.times (-1) else t
+    let beats (c : H) := qs.all fun r => r.dot c > threshold
     if k < 30 then
-      if inner m q > target q d + bias*d + eps && beats m 1 then
-        return some (.dom (7+k))
-    else if inner m hq > den*(target q d + bias*d) + eps then
+      if !beats w then continue
+    else
       let mut ok := true
-      for j in [:9] do
-        let (v,s) := turn a (j%3) (j/3)
-        if !beats (v.mul m) s then
+      for i in [:4] do
+        if !beats (((n i).times (-1)).prod w) then
           ok := false
           break
-      if ok then return some (.dom (7+k))
+      if !ok then continue
+    return some (.dom (if d < 0 then k + 60 else k))
   return none
 
 /-- Find the most violated inequality. Near a contact, require the matched
@@ -242,7 +232,7 @@ def score (lines : Array V) (p : V) : Float :=
 
 /-- Maximum support violation relative to the support of the outer shadow. -/
 public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat × Nat) := do
-  if root >= 15 || x.size != 5 then throw "expected root 0–14 and five coordinates"
+  if root >= 12 || x.size != 5 then throw "expected root 0–11 and five coordinates"
   let b := rootBox root
   let bounds := axes b
   for i in [:5] do
@@ -261,9 +251,9 @@ public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat ×
 
 def leaf (b : Box) : Option Tree := Id.run do
   let a := axes b
+  if let some t := exclusion b a then return some t
   let (q,d) := relative b a 3 3 3
   let qs := (Array.range 27).map fun i => relative b a (i/3%3) (i%3) (i/9)
-  if let some t := exclusion b a qs q d then return some t
   if qs.any (fun (_,e) => e <= 0) then return none
   let ms := qs.map fun (m,e) => m.scale (1/e)
   let views := (Array.range 4).map fun i =>
@@ -300,8 +290,7 @@ def width (b : Box) (a : Array Axis) (i : Nat) : Float :=
   if i == 0 then w*0.5/d
   else if i == 1 then w*0.23*(u+a[0]!.h)/d.sqrt
   else if i == 4 then w*1.5
-  else if b.chart == 0 || b.chart == 4 then w * max 0.25 (a[4]!.c + a[4]!.h)
-  else w
+  else w * max 0.25 (a[4]!.c + a[4]!.h) * (if (b.face/2+i-1)%3 == 2 then 0.5 else 1)
 
 structure Split where
   axis : Nat
@@ -338,8 +327,7 @@ def solve (b : Box) (depth budget : Nat) (known : Option Tree) : Except String (
 
 /-- Four preliminary bisections give 16 independent jobs per root.
 The kernel proof uses this order, lower half first. -/
-public def pieceAxes (r : Nat) : List Nat :=
-  if r < 3 then [4,2,3,0] else [2,3,4,0]
+public def pieceAxes (_ : Nat) : List Nat := [2,3,4,0]
 
 public def pieceBox (r i : Nat) : Box := Id.run do
   let mut b := rootBox r

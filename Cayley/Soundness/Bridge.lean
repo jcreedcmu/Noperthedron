@@ -1,7 +1,7 @@
 module
 
 public import Cayley.Soundness.Tree
-public import Cayley.Soundness.Reduction.Projective
+public import Cayley.Soundness.Reduction.Zone
 
 @[expose] public section
 
@@ -9,22 +9,17 @@ namespace Cayley.Projective
 open Cayley.Checker Noperthedron
 open scoped Matrix
 
-structure Admissible (n : V) (j : ℕ) (Q : M) : Prop where
-  chart : ∀ k < 5, Matrix.trace ((chartB k)ᵀ * Q) ≤ Matrix.trace ((chartB j)ᵀ * Q)
-  rotation : turn n ∈ SO3
-  orbit : ∀ (e : Bool) (k : ℕ), Fsc ((if e then turn n else 1) * Q * gR k) ≤ Fsc Q
-
 structure PointOK (j f : ℕ) (X : Fin 5 → ℝ) : Prop where
   u : X 0 ∈ Set.Icc (0 : ℝ) 1
   v : X 1 ∈ Set.Icc (0 : ℝ) 1
   first : |X 2| ≤ 1
   second : |X 3| ≤ 1
-  radial : if j = 0 ∨ j = 4 then 0 ≤ X 4 ∧ X 4 ≤ (if j = 4 then 2 else 1) else |X 4| ≤ 1
-  admissible : Admissible (view (X 0) (X 1)) j (Qm j (rOf (kblow j) f X))
+  radial : 0 ≤ X 4 ∧ X 4 ≤ 17/16
+  admissible : ∃ a, j = idx a ∧ Wins a (rOf f X) (view (X 0) (X 1))
 
 def Excluded (b : Box) : Prop :=
   ∀ X ∈ b.pts, PointOK b.chart b.face X →
-    Blocked (view (X 0) (X 1)) (Qm b.chart (rOf (kblow b.chart) b.face X))
+    Blocked (view (X 0) (X 1)) (Qm b.chart (rOf b.face X))
 
 /-- Soundness predicates for the two leaf types. -/
 def DomainSound : Prop :=
@@ -53,14 +48,14 @@ theorem tree_sound (hd : DomainSound) (hg : GapSound) (t : Checker.Tree)
     · rw [(split_big b hb d hd).1] at left
       exact left hb
 
-theorem root_inv (i : ℕ) (hi : i < 15) : Inv (rootBox i) := by
+theorem root_inv (i : ℕ) (hi : i < 12) : Inv (rootBox i) := by
   unfold rootBox
   split_ifs <;> refine ⟨?_, ?_, rfl, rfl, ?_, ?_⟩
   all_goals first | (dsimp only; omega) | (intro k; fin_cases k <;> dsimp only <;> decide)
 
 theorem mem_root (i : ℕ) (X : Fin 5 → ℝ) (hu : X 0 ∈ Set.Icc (0 : ℝ) 1)
     (hv : X 1 ∈ Set.Icc (0 : ℝ) 1) (h2 : |X 2| ≤ 1) (h3 : |X 3| ≤ 1)
-    (h4 : if i < 3 then |X 4| ≤ 1 else 0 ≤ X 4 ∧ X 4 ≤ (if i < 9 then 1 else 2)) :
+    (h4 : 0 ≤ X 4 ∧ X 4 ≤ (if i < 6 then 17/16 else 1)) :
     X ∈ (rootBox i).pts := by
   rw [abs_le] at h2 h3
   obtain ⟨_, _⟩ := hu
@@ -68,53 +63,33 @@ theorem mem_root (i : ℕ) (X : Fin 5 → ℝ) (hu : X 0 ∈ Set.Icc (0 : ℝ) 1
   intro k
   rw [abs_le]
   unfold rootBox
-  split_ifs at * <;> (try rw [abs_le] at h4) <;> fin_cases k <;>
+  split_ifs at * <;> fin_cases k <;>
     simp <;> constructor <;> linarith
 
-theorem sufficient (hd : DomainSound) (hg : GapSound) (roots : ∀ i : Fin 15, Certified (rootBox i)) :
+theorem sufficient (hd : DomainSound) (hg : GapSound) (roots : ∀ i : Fin 12, Certified (rootBox i)) :
     ¬ IsRupert exactVerts := by
-  have covered (i : ℕ) (hi : i < 15) : Excluded (rootBox i) := by
+  have covered (i : ℕ) (hi : i < 12) : Excluded (rootBox i) := by
     obtain ⟨t,h⟩ := roots ⟨i,hi⟩
     exact tree_sound hd hg t _ (root_inv i hi) h
   apply not_rupert_of_cover
-  intro u hu v hv j hj r hrb hch hturn horb
-  have hadm : Admissible (view u v) j (Qm j r) := ⟨hch,hturn,horb⟩
-  by_cases hj04 : j = 0 ∨ j = 4
-  · obtain ⟨f, hf, ρ, s0, s1, hρ0, hρR, hs0, hs1, hr⟩ := exists_face r _ hrb
-    have hkb : kblow j = true := by rcases hj04 with rfl | rfl <;> rfl
-    let i := (if j = 4 then 9 else 3) + f
-    have hi3 : ¬ i < 3 := by unfold i; split <;> omega
-    have hi9 : i < 9 ↔ j ≠ 4 := by unfold i; split <;> omega
-    have hc : (rootBox i).chart = j := by
-      rw [(rootBox_chart i).1, ite_eq_right hi3]
-      split <;> omega
-    have hf' : (rootBox i).face = f := by
-      rw [(rootBox_chart i).2, ite_eq_right hi3]
-      unfold i
-      split_ifs <;> omega
-    let X : Fin 5 → ℝ := ![u,v,s0,s1,ρ]
-    have hm := mem_root i X hu hv hs0 hs1 (by simpa [X,hi3,hi9,ite_not] using And.intro hρ0 hρR)
-    have hh := covered i (by unfold i; split <;> omega) X hm
-    simp only [hc,hf',rOf,hkb,ite_true,X,Matrix.cons_val,hr] at hh
-    refine hh ⟨hu,hv,hs0,hs1,?_,?_⟩
-    · rw [ite_eq_left hj04]
-      exact ⟨hρ0,hρR⟩
-    · simpa only [rOf,hkb,ite_true,X,Matrix.cons_val,hr] using hadm
-  · push Not at hj04
-    have hi : j - 1 < 3 := by omega
-    have hkb : kblow j = false := by simp [kblow,hj04.1,hj04.2]
-    have hr1 : ∀ k, |r k| ≤ 1 := fun k => by have := hrb k; simpa [hj04.2] using this
-    have hjc : (rootBox (j - 1)).chart = j := by
-      rw [(rootBox_chart _).1, ite_eq_left hi]; omega
-    let X : Fin 5 → ℝ := ![u,v,r 0,r 1,r 2]
-    have hm := mem_root (j-1) X hu hv (hr1 0) (hr1 1) (by simpa [X,hi] using hr1 2)
-    have hh := covered (j-1) (by omega) X hm
-    have hre : ![r 0,r 1,r 2] = r := by ext i; fin_cases i <;> rfl
-    simp only [hjc,rOf,hkb,Bool.false_eq_true,ite_false,X,Matrix.cons_val,hre] at hh
-    refine hh ⟨hu,hv,hr1 0,hr1 1,?_,?_⟩
-    · rw [ite_eq_right (by tauto : ¬ (j = 0 ∨ j = 4))]
-      exact hr1 2
-    · simpa only [rOf,hkb,Bool.false_eq_true,ite_false,X,Matrix.cons_val,hre] using hadm
+  intro u hu v hv j r hrb hw
+  obtain ⟨f,hf,ρ,s0,s1,h0,hR,hs0,hs1,hr⟩ := exists_face (stretch r) _ hrb
+  have he : ρ • squash (faceR f s0 s1) = r := by
+    have eq := congrArg squash hr
+    convert eq using 1
+    · funext i; fin_cases i <;> simp [squash]; ring
+    · funext i; fin_cases i <;> simp [squash,stretch]
+  let i := (if j then 6 else 0) + f
+  have hc : (rootBox i).chart = idx j := by cases j <;> simp [rootBox,i,idx,hf]
+  have hf' : (rootBox i).face = f := by cases j <;> simp [rootBox,i,hf]
+  let X : Fin 5 → ℝ := ![u,v,s0,s1,ρ]
+  have hm := mem_root i X hu hv hs0 hs1 (by
+    cases j <;> simp [X,i,radius,hf] at * <;> exact ⟨h0,hR⟩)
+  have hh := covered i (by unfold i; split <;> omega) X hm
+  simp only [hc,hf',rOf,X,Matrix.cons_val,he] at hh
+  refine hh ⟨hu,hv,hs0,hs1,⟨h0,hR.trans ?_⟩,j,rfl,?_⟩
+  · cases j <;> norm_num [radius]
+  · simpa only [rOf,X,Matrix.cons_val,he] using hw
 
 end Cayley.Projective
 

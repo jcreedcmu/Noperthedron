@@ -48,7 +48,7 @@ section polys
 
 variable (b : Box) (S : ℤ × ℤ × ℤ)
 
-theorem gapPE_fields_real (t : Fin 5 → ℝ) :
+theorem gapPE_fields_real (t : Fin 3 → ℝ) :
     let g := gapR b S t
     (gapPE b S).b0.ev t = g.b0 ∧ (gapPE b S).b1.ev t = g.b1 ∧ (gapPE b S).b2.ev t = g.b2 ∧
     (gapPE b S).kd.ev t = g.kd ∧ (gapPE b S).l0.ev t = g.l0 ∧
@@ -57,13 +57,13 @@ theorem gapPE_fields_real (t : Fin 5 → ℝ) :
     gapPE_real b S t 1, gapPE_real b S t 2, gapPE_real b S t 3, gapPE_real b S t 4,
     gapPE_real b S t 5, gapPE_real b S t 6⟩
 
-theorem gapPE_deg_le (hj : b.chart < 5) (hf : b.face < 6) (k : Fin 7) (i : Fin 5) :
+theorem gapPE_deg_le (hj : b.chart < 2) (hf : b.face < 6) (k : Fin 7) (i : Fin 3) :
     ((gapPE b S).get k).deg i ≤ 2 := by
   have h := congrFun (gapPE_deg b S k) i
   exact h ▸ gapDeg_le b hj hf _ k i
 
 /-- The Kronecker point as a function. -/
-abbrev pXv : Fin 5 → ℤ := fun i => pX i.val
+abbrev pXv : Fin 3 → ℤ := fun i => pX i.val
 
 theorem gapPE_fields_int :
     let g := pGapData b S
@@ -78,7 +78,7 @@ theorem gapPE_fields_int :
 theorem O_eq : O = 2 ^ 287 := by unfold O; norm_num [PW]
 
 /-- The Bernstein transform and threshold subtraction fit in a signed slot. -/
-theorem bern_room {n : ℕ} (h : n < 2 ^ 278) : 243 * (n : ℤ) + 2 ^ 278 ≤ O := by
+theorem bern_room {n : ℕ} (h : n < 2 ^ 278) : 27 * (n : ℤ) + 2 ^ 278 ≤ O := by
   have hO : (O : ℤ) = 512 * 2 ^ 278 := by
     rw [O_eq]; push_cast
   have h' : (n : ℤ) < 2 ^ 278 := by exact_mod_cast h

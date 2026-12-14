@@ -69,14 +69,14 @@ private def pieceName (r i : Nat) := `Cayley.Kernel ++ Name.mkSimple s!"piece_{r
 /-- Cyclic offsets chosen to balance the observed leaf counts across workers.
 The proof of each root always uses all 16 pieces in geometric order. -/
 private def pieceIndex (r worker : Nat) :=
-  let offset := #[4, 6, 13, 9, 13, 8, 7, 14, 5, 6, 9, 7, 7, 1, 13][r]!
+  let offset := #[5, 14, 12, 11, 7, 6, 9, 9, 13, 7, 4, 4][r]!
   (worker + offset) % 16
 
 elab "cayley_batch " w:num : command => do
   let mut count := 0
   let mut largest := 0
   let mut ms := 0
-  for r in [:15] do
+  for r in [:12] do
     let i := pieceIndex r w.getNat
     let b := Search.pieceBox r i
     let t0 ← IO.monoMsNow
@@ -100,7 +100,7 @@ private def assemble (r i : Nat) (b : Box) : List Nat → Expr
     join b d (assemble r (2*i) x ds) (assemble r (2*i+1) y ds)
 
 elab "cayley_roots" : command => Command.liftCoreM do
-  for r in [:15] do
+  for r in [:12] do
     let name := `Cayley.Kernel ++ Name.mkSimple s!"root_{r}"
     withExporting <| declare name (mkApp (mkConst ``rootBox) (mkRawNatLit r))
       (assemble r 0 (rootBox r) (Search.pieceAxes r))

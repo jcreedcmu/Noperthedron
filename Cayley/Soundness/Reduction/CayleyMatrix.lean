@@ -12,8 +12,8 @@ public import Noperthedron.Basic
 The vector `(x, y, z)` represents the unit quaternion proportional to
 `(1, x, y, z)`.  Unlike Euler coordinates, the resulting rotation matrix is
 rational in the three parameters.  These coordinates cover exactly the
-rotations without angle `pi`; in particular they cover every rotation whose
-trace is nonnegative.
+rotations whose
+trace is greater than -1.
 -/
 
 namespace Cayley
@@ -97,19 +97,13 @@ theorem trace_cayleyMatrix (x y z : ℝ) :
   field_simp [cayleyDenom_ne]
   ring
 
-/-- Every special orthogonal matrix of nonnegative trace has a Cayley vector
-of squared radius at most three, giving a closed, bounded Cayley chart for the
-nonnegative-trace rotations.
-
-The Cayley vector is the skew part of `A` divided by `1 + tr A` (the vector part of the
-quaternion of `A` over its scalar part). That `A` is the Cayley rotation of this vector is a
-polynomial identity modulo the relations `A Aᵀ = 1`, `Aᵀ A = 1` and `adj A = Aᵀ`. -/
-theorem exists_cayleyMatrix_of_trace_nonneg
+/-- A rotation with trace greater than -1 has a Cayley vector. -/
+theorem exists_cayleyMatrix_of_trace
     (A : Matrix (Fin 3) (Fin 3) ℝ)
     (hA : A ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ)
-    (htrace : 0 ≤ Matrix.trace A) :
+    (htrace : 0 < 1 + Matrix.trace A) :
     ∃ x y z : ℝ,
-      x ^ 2 + y ^ 2 + z ^ 2 ≤ 3 ∧ A = cayleyMatrix x y z := by
+      A = cayleyMatrix x y z := by
   obtain ⟨hO, hdet⟩ := Matrix.mem_specialOrthogonalGroup_iff.mp hA
   have hrow := (Matrix.mem_orthogonalGroup_iff (Fin 3) ℝ).mp hO
   have hcol := (Matrix.mem_orthogonalGroup_iff' (Fin 3) ℝ).mp hO
@@ -144,17 +138,15 @@ theorem exists_cayleyMatrix_of_trace_nonneg
     field_simp; linear_combination K20 + K02 - R02 - C02
   have hyz : sy / d * (sz / d) = (A 1 2 + A 2 1) / d := by
     field_simp; linear_combination K12 + K21 - R12 - C12
-  refine ⟨sx / d, sy / d, sz / d, ?_, ?_⟩
-  · rw [hx2, hy2, hz2, ← add_div, ← add_div, div_le_iff₀ hdpos]
-    linarith
-  · have hD : cayleyDenom (sx / d) (sy / d) (sz / d) = 4 / d := by
-      rw [cayleyDenom, hx2, hy2, hz2]; field_simp; ring
-    ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp only [Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Fin.isValue, cayleyMatrix, hx2, hy2,
-        hz2, hD, hxy, hxz, hyz, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val,
-        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one] <;>
-      field_simp <;> ring
+  refine ⟨sx / d, sy / d, sz / d, ?_⟩
+  have hD : cayleyDenom (sx / d) (sy / d) (sz / d) = 4 / d := by
+    rw [cayleyDenom, hx2, hy2, hz2]; field_simp; ring
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp only [Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, Fin.isValue, cayleyMatrix, hx2, hy2,
+      hz2, hD, hxy, hxz, hyz, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val,
+      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one] <;>
+    field_simp <;> ring
 end Cayley
 
 end

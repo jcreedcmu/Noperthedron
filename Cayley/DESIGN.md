@@ -1,6 +1,6 @@
 # A projective proof of the Noperthedron theorem
 
-Run `lake build` to search and kernel-check all 15 roots and prove
+Run `lake build` to search and kernel-check all 12 roots and prove
 [Cayley.Kernel.exists_not_rupert](../CayleyKernel/Main.lean).
 Run `lake build Cayley` to check the general arguments alone.
 
@@ -24,24 +24,41 @@ Let $P$ be the convex hull of the 90 vertices $\pm g_k C_i$, where
 $g_k=R_z(2\pi k/15)$. Central symmetry eliminates translations and lets
 us turn the inner shadow by $\pi$. The inner symmetries and this half-turn
 let us replace $Q$ by any $H(n)^e Q g_k$, where $e\in\{0,1\}$ and $H(n)$
-is the half-turn about the viewing ray. Choose a representative maximizing
+is the half-turn about the viewing ray.
 
-$$F(Q)=\max\{\operatorname{tr}(Q),\operatorname{tr}(\tau^\mathsf{T}Q)-1/8\}.$$
+The two chart bases are $B_0=I$ and $B_1=\tau$, where $\tau$ is minus the
+reflection in the vertical plane through $C_3$. It permutes the 30 copies
+of $C_3$. If $x,y$ are the first two coordinates of $C_3$, the quaternions
+$A_0=(1,0,0,0)$ and $A_1=(0,-y,x,0)$ represent these bases. Keep
+$A_1$ unnormalized, so $\kappa=x^2+y^2$ slightly favors the identity.
 
-Here $\tau$ is minus the reflection in the vertical plane through $C_3$.
-It permutes the 30 copies of $C_3$, which determine the shadow near the
-pole. The two terms of $F$ select representatives near the two alignments
-$I$ and $\tau$. The bias favors $I$ when both alignments are available.
+Choose the orbit representative and chart together by maximizing
 
-Now choose the chart base $B_j$ maximizing $\operatorname{tr}(B_j^\mathsf{T}Q)$.
-The first four bases are the identity and the three coordinate half-turns.
-The fifth is $\tau$. [The chart lemma](Soundness/Reduction/Reduced.lean)
-gives $Q=B_j\operatorname{Cay}(r)$ with $\|r\|_\infty\le 1$ in charts
-0–3 and $\|r\|_\infty\le 2$ in chart 4.
+$$\|A_j\|^2(1+\operatorname{tr}(B_j^\mathsf{T}Q))
+  =4\langle A_j,q\rangle^2/\|q\|^2,$$
 
-In charts 0 and 4 write $r=\rho c$ with $\rho=\|r\|_\infty$ and $c$ on
-one of the six faces of the unit cube. This gives six root boxes per
-alignment and one for each remaining chart, making 15 in all.
+where $q$ represents $Q$. [Quaternion.lean](Soundness/Reduction/Quaternion.lean)
+proves this identity. The maximum is positive. One of the two bases makes
+the last diagonal entry of $B_j^\mathsf{T}Q$ nonnegative, and an axial
+symmetry makes the sum of the first two nonnegative. We can therefore
+rescale $q$ to $A_j(1,r)$, giving $Q=B_j\operatorname{Cay}(r)$.
+
+Right multiplication by $G_k=(\cos(k\theta),0,0,\sin(k\theta))$,
+$\theta=2\pi/15$, rotates two orthogonal coordinate planes. These are
+the scalar and $z$ plane and the $x,y$ plane. The corresponding rotations
+$g_{2k}$ exhaust the axial symmetries. For each plane choose the phase
+with maximum absolute first component $|p|$. The adjacent phases give
+$|p\cos\theta\pm t\sin\theta|\le |p|$, hence $|t|\le 11|p|/50$.
+Applying this bound in both planes gives $|r_z|\le11/50$ and
+
+$$r_x^2+r_y^2\le (1+(11/50)^2)
+\begin{cases}1/\kappa & j=0,\\ \kappa & j=1.\end{cases}$$
+
+[Zone.lean](Soundness/Reduction/Zone.lean) proves that
+$\rho=\max(|r_x|,|r_y|,2|r_z|)$ is at most $17/16$ or $1$, respectively.
+Write $r=\rho c$ with $c=(d_x,d_y,d_z/2)$ for a cube face point $d$.
+At zero radius any face works. Retaining the direction there makes the
+contact test below polynomial.
 
 ## Certify the existence of a screen direction
 
@@ -91,17 +108,33 @@ $$D(QS-B_jS)=2\rho B_j\big(c\times S+\rho c\times(c\times S)\big).$$
 The checker bounds the score of the bracket after applying $B_j$.
 Multiplying back by $2\rho\ge 0$ proves the desired non-strict inequality.
 
-## Check the remaining inequalities
+## Check a competing symmetry
 
-The half-turn about the viewing ray is
+A domain leaf fixes a sign $\sigma$, a competing base $A_a$, an axial phase
+$G_k$ and a choice $N=1$ or $N=(0,n)$ for the view half-turn. It checks
 
-$$H(n)=\frac{2nn^\mathsf{T}-(n\cdot n)I}{n\cdot n}.$$
+$$\sigma\langle N A_j(1,r) G_k,A_a\rangle>\|N\|\,\|A_j\|^2.$$
 
-Its denominator is positive. Clearing it gives polynomials of degree at most
-two in each viewing coordinate, even in the symmetry tests.
-[Orbit.lean](Soundness/Leaf/Orbit.lean) identifies the exact polynomial with the difference
-of rotation scores. [Domain.lean](Soundness/Leaf/Domain.lean) bounds the table errors.
-All polynomial tests use the same quadratic Bernstein bound.
+The left side is affine in each coordinate separately. The right side is
+convex in each coordinate, since the view is separately affine. Holding
+the sign fixed is essential. A strict inequality at both ends of one
+interval persists throughout it. Applying that argument five times
+proves the result from the 32 corner checks.
+[Corners.lean](Soundness/Leaf/Corners.lean) gives the interpolation proof.
+
+The checker scales both bases by $10^{10}$ and the phase by $2^{80}$.
+The scaled phase has error at most $2^{10}$ in norm. The other factors
+bound its effect on the score by $\|N\|\cdot4\cdot10^{20}\cdot 2^{10}$.
+The checker adds $\|N\|\cdot10^{20}\cdot2^{20}$ to the threshold.
+It checks positivity before squaring to remove the norm.
+[Orbit.lean](Soundness/Leaf/Orbit.lean) justifies the margin and
+[Domain.lean](Soundness/Leaf/Domain.lean) proves the integer test sound.
+
+## Search and checking
+
+For a separation witness only the three rotation coordinates enter the
+support polynomial. Each has degree at most two. Its 27 quadratic Bernstein
+coefficients fit in a single integer with 288 bits per slot.
 
 [CayleySearch.lean](../CayleySearch.lean) searches in floating point.
 For each candidate $S$ it clips a polygon in a plane of possible normals,
@@ -118,43 +151,34 @@ hypothesis of the final theorem.
 
 | Leaf | Count |
 | --- | ---: |
-| Inner vertex | 60,802 |
-| Point on a segment | 20,610 |
-| Better chart | 299 |
-| Better orbit score without a half-turn | 5,026 |
-| Better orbit score with a half-turn | 4,710 |
-| **Total** | **91,447** |
+| Inner vertex | 58,558 |
+| Point on a segment | 20,107 |
+| Better orbit score without a half-turn | 3,145 |
+| Better orbit score with a half-turn | 4,278 |
+| **Total** | **86,088** |
 
-Of the vertex leaves, 4,907 handle contact. The 16 workers check a total
-of 9,949 subtrees by reflexivity before joining the results.
-
-The half-turn introduces four extra powers of the dyadic denominator.
-Using the full 80 fractional bits of the symmetry table made 548 half-turn
-leaves exceed the usual coefficient norm limit. For these symmetry tests
-the checker rounds the table to 60 fractional bits. Rounding to nearest
-adds at most $2^{-61}$ to the table error of at most $2^{-71}$, keeping
-the total below $2^{-60}$. [Orbit.lean](Soundness/Leaf/Orbit.lean) proves this bound.
-The largest half-turn coefficient norm bound drops from 297 to 277 bits.
-This lets all tests use 288-bit slots and a single Bernstein bound with a $2^{278}$ norm guard.
+Of the vertex leaves, 3,261 handle contact.
 
 ## Text format
 
-`lake exe cayleyCert export FILE` writes a `P1` header followed by 15
+`lake exe cayleyCert export FILE` writes a `P2` header followed by 12
 whitespace-separated preorder trees in [rootBox](Checker/Tree.lean) order.
-The first two coordinates of every root range over the unit square.
-Each child inherits its parent's chart and face.
+Root $6j+f$ uses chart $j$ and face $f$. The coordinates in order are
+$(u,v,s_0,s_1,\rho)$ with ranges $[0,1]^2\times[-1,1]^2\times[0,R_j]$,
+where $R_0=17/16$ and $R_1=1$. For $i=\lfloor f/2\rfloor$, set
+$d_i=(-1)^f$, $d_{i+1}=s_0$, $d_{i+2}=s_1$ with indices modulo three.
+Use $r=\rho(d_x,d_y,d_z/2)$.
 
 | Token | Meaning |
 | --- | --- |
 | `S<d>` | Bisect axis $d$ (0–4). Read the lower subtree, then the upper one. |
-| `D<code>` | Exclude the box by a chart or orbit comparison. |
+| `D<code>` | Exclude the box by an orbit comparison. |
 | `W<i>:<j>:<k>:<topA>:<ax>:<ay>:<az>:<topB>:<bx>:<by>:<bz>` | Use $S=((8-k)v_i+k v_j)/8$ and two integer normals. |
 
 The two `top` indices identify the outer vertices used in the support
-checks. A vertex witness has $k=0$. For codes 2–6, compare against
-chart `code - 2`. For codes 7–66, put `m = code - 7`. Use the half-turn
-when `m >= 30`, rotation index `(m / 2) % 15` (integer division), and
-the identity or $\tau$ term of the score for even or odd `m`, respectively.
+checks. A vertex witness has $k=0$. A domain code is
+$a+2k+30e+60b$ with base $a\in\{0,1\}$, phase $0\le k<15$,
+half-turn bit $e$ and sign $\sigma=(-1)^b$. The axial rotation is $g_{2k}$.
 
 To draw a witness at a particular view, compute $w_*$ as above. The plane
 $w_*\cdot x=w_*\cdot QS$ passes through the transformed inner point,

@@ -6,7 +6,7 @@ public import Cayley.Soundness.Reduction.CayleyMatrix
 @[expose] public section
 
 /-!
-# Chart bases and the orbit score
+# The two chart bases
 -/
 
 namespace Cayley
@@ -28,17 +28,10 @@ noncomputable def tauR : Matrix (Fin 3) (Fin 3) ℝ :=
      -(2 * c3xR * c3yR) / kapR, (c3xR ^ 2 - c3yR ^ 2) / kapR, 0;
      0, 0, -1]
 
-/-- The chart bases: the Klein four-group and `τ`. -/
+/-- The chart bases: the identity and `τ`. -/
 noncomputable def chartB : ℕ → Matrix (Fin 3) (Fin 3) ℝ
   | 0 => !![1, 0, 0; 0, 1, 0; 0, 0, 1]
-  | 1 => !![1, 0, 0; 0, -1, 0; 0, 0, -1]
-  | 2 => !![-1, 0, 0; 0, 1, 0; 0, 0, -1]
-  | 3 => !![-1, 0, 0; 0, -1, 0; 0, 0, 1]
   | _ => tauR
-
-/-- The orbit score `F(X) = max(tr X, tr(τᵀX) − 1/8)`. -/
-noncomputable def Fsc (X : Matrix (Fin 3) (Fin 3) ℝ) : ℝ :=
-  max (Matrix.trace X) (Matrix.trace (tauRᵀ * X) - 1 / 8)
 
 /-- The relative rotation in chart `j`. -/
 noncomputable def Qm (j : ℕ) (r : Fin 3 → ℝ) : Matrix (Fin 3) (Fin 3) ℝ := chartB j * cayV r
@@ -62,7 +55,7 @@ theorem tauR_mem_SO3 : tauR ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ := by
     unfold kapR; ring
 
 theorem chartB_mem_SO3 (j : ℕ) : chartB j ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ := by
-  rcases j with _ | _ | _ | _ | j
+  cases j
   all_goals first
     | exact tauR_mem_SO3
     | (rw [mem_SO3_iff']; constructor

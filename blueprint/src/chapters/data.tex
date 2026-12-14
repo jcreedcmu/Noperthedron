@@ -73,18 +73,18 @@ which makes the blends in Definition~\ref{def:gap_leaf} exact on this grid.
 
 \begin{lemma}
 \label{lem:group_approx}
-\lean{Cayley.group_approx, Cayley.Projective.round60_err, Cayley.Projective.turnGroup_approx}
+\lean{Cayley.Projective.norm_delta, Cayley.Projective.norm_rot, Cayley.Projective.no_winner}
 \leanok
-\uses{lem:trig_table}
-Every entry of every tabulated rotation $\hat g_k$ is within $2^{-60}$ of the
-corresponding entry of $g_k = R_z(2\pi k/15)$.
+\uses{lem:trig_table, def:charts}
+Write $\widehat G_k$ for the quaternion obtained by using the two table
+entries in $G_k$. With the unscaled bases of Definition~\ref{def:orbit_score},
+the change in $\langle N_e q_j(r)G_k,A_a\rangle$ is at most
+$2^{-60}\|N_e\|$ on the reduced domain.
 \end{lemma}
 \begin{proof}
 \leanok
-Immediate from Lemma~\ref{lem:trig_table}.
+Lemma~\ref{lem:trig_table} gives $\|\widehat G_k-G_k\|\le 2^{-70}$.
+The bases have norm at most one, and $\|(1,r)\|\le 4$.
+Multiplicativity of the quaternion norm and the Cauchy--Schwarz
+inequality bound the error by $4\cdot2^{-70}\|N_e\|$.
 \end{proof}
-
-For half-turn comparisons the checker rounds the rotation table from
-80 to 60 fractional bits. Rounding adds at most $2^{-61}$ to the
-$2^{-71}$ error from Lemma~\ref{lem:trig_table}, so the same $2^{-60}$
-bound holds.

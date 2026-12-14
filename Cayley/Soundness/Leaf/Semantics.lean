@@ -35,12 +35,11 @@ def faceR (face : ℕ) (s0 s1 : ℝ) : Fin 3 → ℝ :=
   | 1 => ![s1, sg, s0]
   | _ => ![s0, s1, sg]
 
-/-- Charts 0 and 4 are blown up. -/
-def kblow (chart : ℕ) : Bool := chart = 0 || chart = 4
+/-- The axial coordinate needs only half the range of the other two. -/
+noncomputable def squash (c : Fin 3 → ℝ) : Fin 3 → ℝ := ![c 0,c 1,c 2/2]
 
-/-- The Cayley vector of a box point. -/
-def rOf (blowup : Bool) (face : ℕ) (X : Fin 5 → ℝ) : Fin 3 → ℝ :=
-  if blowup then X 4 • faceR face (X 2) (X 3) else ![X 2, X 3, X 4]
+noncomputable def rOf (face : ℕ) (X : Fin 5 → ℝ) : Fin 3 → ℝ :=
+  X 4 • squash (faceR face (X 2) (X 3))
 
 /-- The real point of a kernel box at normalized coordinates `t`. -/
 noncomputable def kpt (b : Checker.Box) (t : Fin 5 → ℝ) (i : Fin 5) : ℝ :=
@@ -77,7 +76,7 @@ noncomputable def chartMR (j : ℕ) : Matrix (Fin 3) (Fin 3) ℝ :=
   let (m00, m01, m02, m10, m11, m12, m20, m21, m22) := Checker.chartMI j
   !![(m00 : ℝ), m01, m02; m10, m11, m12; m20, m21, m22]
 
-theorem chartMR_eq (j : ℕ) (hj : j < 5) : chartMR j = kapJ j • chartB j := by
+theorem chartMR_eq (j : ℕ) (hj : j < 2) : chartMR j = kapJ j • chartB j := by
   have hk : kapR ≠ 0 := by unfold kapR c3xR c3yR; norm_num
   interval_cases j
   all_goals (ext a b; fin_cases a <;> fin_cases b <;>

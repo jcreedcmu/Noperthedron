@@ -9,8 +9,7 @@ public import Cayley.Soundness.Tables.TrigTable
 # The checker's approximate data
 
 The integer vertices `vtxZ` (over `2^160`, computed from the integer trigonometric tables and
-the rounded points `C₁, C₂, C₃`) are within `2⁻⁶¹` of the true vertices, the tabulated
-symmetries `gHat` are within `2⁻⁶⁰` of the true rotations, and `τ` permutes the `C3` copies
+the rounded points `C₁, C₂, C₃`) are within `2⁻⁶¹` of the true vertices, and `τ` permutes the `C3` copies
 exactly as `tauPair` says.
 -/
 
@@ -159,23 +158,6 @@ theorem tau_pair (s t : ℕ) (hs : s < 90) (h : tauPair s = some t) :
     ext i; fin_cases i <;>
       simp [hC, tauR, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> field_simp <;>
       unfold kapR <;> ring
-
-/-- The tabulated symmetry `ĝ`. -/
-noncomputable def gHat (g : ℕ) : Matrix (Fin 3) (Fin 3) ℝ :=
-  !![(cosM g : ℝ) / 2 ^ 80, -((sinM g : ℝ) / 2 ^ 80), 0;
-     (sinM g : ℝ) / 2 ^ 80, (cosM g : ℝ) / 2 ^ 80, 0;
-     0, 0, 1]
-
-theorem group_approx (g : ℕ) (hg : g < 15) (i k : Fin 3) :
-    |gR g i k - gHat g i k| ≤ 1 / 2 ^ 60 := by
-  have hcos := cos_tab_err g hg
-  have hsin := sin_tab_err g hg
-  have hs : (1 / 2 ^ 71 : ℝ) ≤ 1 / 2 ^ 60 := by norm_num
-  fin_cases i <;> fin_cases k <;> simp [gR, Rz_mat, gHat]
-  all_goals first
-    | linarith
-    | (rw [show -sin (2 * π * g / 15) + (sinM g : ℝ) / 2 ^ 80 =
-          -(sin (2 * π * g / 15) - (sinM g : ℝ) / 2 ^ 80) by ring, abs_neg]; linarith)
 
 end Cayley
 

@@ -34,9 +34,6 @@ theorem noperthedron_not_rupert : ¬ IsRupert exactVerts := by
   · exact root_9
   · exact root_10
   · exact root_11
-  · exact root_12
-  · exact root_13
-  · exact root_14
 
 /-- There exists a convex polyhedron that does not have the Rupert property. -/
 theorem exists_not_rupert : ExistsNonRupertPolyhedron :=

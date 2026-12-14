@@ -1,6 +1,6 @@
 module
 
-public import Cayley.Checker.Leaf
+public import Cayley.Checker.Orbit
 
 @[expose] public section
 
@@ -33,12 +33,10 @@ def Box.split (b : Box) (d : Nat) : Box × Box :=
     ({ b with K := b.K + 1, c := c2.set d (2 * cd - hd), h := h2.set d hd },
      { b with K := b.K + 1, c := c2.set d (2 * cd + hd), h := h2.set d hd })
 
-/-- The 15 root boxes (scale `2^2`): `u ∈ [0,1]`, `v ∈ [0,1]`, `r ∈ [-1,1]³` (charts 1–3),
-`(c, ρ) ∈ [-1,1]² × [0,1]` (chart 0, faces 0–5), `(c, ρ) ∈ [-1,1]² × [0,2]` (chart 4). -/
+/-- Six faces per base. The radial ranges are [0,17/16] and [0,1]. -/
 def rootBox (i : Nat) : Box :=
-  if i < 3 then ⟨i + 1, 0, 2, [2, 2, 0, 0, 0], [2, 2, 4, 4, 4]⟩
-  else if i < 9 then ⟨0, i - 3, 2, [2, 2, 0, 0, 2], [2, 2, 4, 4, 2]⟩
-  else ⟨4, i - 9, 2, [2, 2, 0, 0, 4], [2, 2, 4, 4, 4]⟩
+  if i < 6 then ⟨0, i, 5, [16, 16, 0, 0, 17], [16, 16, 32, 32, 17]⟩
+  else ⟨1, i - 6, 2, [2, 2, 0, 0, 2], [2, 2, 4, 4, 2]⟩
 
 /-- Check every leaf by exact integer arithmetic. -/
 def checkTree (b : Box) : Tree → Bool

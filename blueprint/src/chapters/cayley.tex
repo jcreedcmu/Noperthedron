@@ -28,7 +28,7 @@ Geometrically, if $a$ is a unit vector and $-\pi < \theta < \pi$, then
 $r = \tan(\theta/2)\,a$ gives the rotation through angle $\theta$ about $a$.
 In particular, $r = 0$ gives the identity, and small $r$ describes a small rotation.
 A single Cayley chart misses rotations through angle $\pi$; the chart bases in
-Definition~\ref{def:charts} allow the reduction to cover all relative rotations
+Definition~\ref{def:charts} allow the reduction to cover each symmetry orbit
 using bounded Cayley coordinates.
 
 \begin{lemma}
@@ -60,9 +60,9 @@ Expand $N(r) S = (1 - |r|^2) S + 2 r (r \cdot S) + 2 r \times S$ and use
 $r \times (r \times S) = r (r \cdot S) - |r|^2 S$.
 \end{proof}
 
-The Rodrigues form is the source of the blow-up identity
-(Lemma~\ref{lem:paired}): the difference $\mathrm{Cay}(r) S - S$ is divisible
-by $r$.
+Substitute $r=\rho c$ in the Rodrigues formula. Both terms of
+$D(r)(\mathrm{Cay}(r) S - S)$ contain a factor $\rho$.
+This gives the contact identity in Lemma~\ref{lem:paired}.
 
 \begin{lemma}
 \label{lem:cayley_trace}
@@ -78,11 +78,10 @@ Direct computation.
 
 \begin{theorem}
 \label{thm:cayley_surj}
-\lean{Cayley.exists_cayleyMatrix_of_trace_nonneg}
+\lean{Cayley.exists_cayleyMatrix_of_trace}
 \leanok
 \uses{lem:cayley_so3}
-Every $A \in SO(3)$ with $\tr A \ge 0$ is $\mathrm{Cay}(r)$ for some $r$ with
-$|r|^2 \le 3$.
+Every $A \in SO(3)$ with $1+\tr A>0$ is $\mathrm{Cay}(r)$ for some $r$.
 \end{theorem}
 \begin{proof}
 \leanok
@@ -95,7 +94,7 @@ cofactor matrix. These quadratic relations give, by linear combination,
   r_0 r_1 = \frac{A_{01} + A_{10}}{d},
 \]
 and the four similar identities for the other squares and products. Hence
-$|r|^2 = (3 - \tr A)/d \le 3$ and $D(r) = 4/d$, and substituting the six identities into
+$|r|^2 = (3 - \tr A)/d$ and $D(r) = 4/d$, and substituting the six identities into
 the entries of $N(r)/D(r)$ gives $A$.
 \end{proof}
 

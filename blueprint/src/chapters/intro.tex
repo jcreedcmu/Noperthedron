@@ -18,18 +18,19 @@ whose shadow cannot lie strictly inside the outer shadow. The details differ in 
   Two fixed normals on opposite sides of the screen give a separating direction
   that varies with the view (Chapter~\ref{chap:certificates}).
 \item \textbf{A different reduction.} The symmetry reduction
-  (Chapter~\ref{chap:reduction}) puts the outer view in a wedge, picks the relative
-  rotation from its orbit under the symmetries by maximizing a score, and covers the
-  result by five Cayley charts.
+  (Chapter~\ref{chap:reduction}) puts the outer view in a wedge.
+  A quaternion score chooses one of two charts and a representative of
+  the relative rotation in its symmetry orbit at the same time.
 \item \textbf{No local theorem.} Near the configurations where the inner and outer
   shadows coincide, \cite{polyhedron.without.rupert} uses a separate local argument.
   Here these configurations are blown up (Section~\ref{sec:blowup}): the vanishing
   gap factors exactly, and the remaining factor is checked like any other polynomial.
-\item \textbf{Polynomial bounds instead of Lipschitz bounds.} A box is excluded by
-  a lower bound of a polynomial on $[-1,1]^5$ (Chapter~\ref{chap:polybounds}), computed
-  from its Bernstein coefficients. Chapter~\ref{chap:data} controls the errors in the fixed tables.
+\item \textbf{Bounds on boxes.} The support test bounds a polynomial in three
+  variables using Bernstein coefficients (Chapter~\ref{chap:polybounds}).
+  The symmetry test checks the corners of each box.
+  Chapter~\ref{chap:data} controls the errors in the fixed tables.
 \end{itemize}
 
-The case analysis uses 15 trees. Lean finds the trees by floating-point search
+The case analysis uses 12 trees. Lean finds the trees by floating-point search
 during elaboration and checks them by exact arithmetic in the kernel
 (Chapter~\ref{chap:main}).

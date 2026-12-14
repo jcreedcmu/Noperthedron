@@ -14,10 +14,9 @@ rotation of the inner copy. We keep the outer rotation $R_o$ and record only
 \]
 Here $(u,v)$ specifies the outer view (Lemma~\ref{lem:outer_view}),
 $r=(r_0,r_1,r_2)$ specifies the relative rotation within a chart, and
-$j\in\{0,\dots,4\}$ is a discrete chart label
-(Definition~\ref{def:charts}), not an additional continuous parameter.
+$j\in\{0,1\}$ is the chart label (Definition~\ref{def:charts}).
 The symmetries and chart choices below restrict these five coordinates to a bounded
-domain while preserving a representative of every possible Rupert pair; coordinates
+domain while preserving a representative of every possible Rupert pair. Coordinates
 need not be unique on chart boundaries or at ties in the symmetry reduction.
 
 Throughout,
@@ -165,15 +164,20 @@ representative of the orbit that is closest to $I$ or to $\tau$.
 
 \begin{definition}
 \label{def:orbit_score}
-\lean{Cayley.Fsc}
+\lean{Cayley.Projective.score, Cayley.Projective.best}
 \leanok
 \uses{def:tau}
-The \emph{orbit score} of a matrix $X$ is
-$F(X) = \max\bigl(\tr X,\ \tr(\tau^T X) - \tfrac18\bigr)$.
+Put $B_0=I$, $B_1=\tau$. Let $x,y$ be as in Definition~\ref{def:tau} and
+$A_0=(1,0,0,0)$, $A_1=(0,-y,x,0)$ be quaternions representing these rotations.
+The \emph{orbit score} is
+\[
+ F(X)=\max_{j=0,1}\|A_j\|^2(1+\tr(B_j^T X)).
+\]
 \end{definition}
 
-The bias $1/8$ breaks the ties at the isolated horizontal views where $H g_k = \tau$, in
-favour of $I$.
+Here $\kappa=\|A_1\|^2=x^2+y^2$ is slightly below one.
+The Lean implementation scales both $A_j$ by $10^{10}$ to use integer
+coordinates, multiplying all scores by the same positive constant.
 
 \begin{lemma}
 \label{lem:step_orbit}
@@ -190,70 +194,80 @@ by the moves of Lemmas~\ref{lem:move_sym} and~\ref{lem:move_halfturn}, and the o
 a member of the orbit is the same orbit.
 \end{proof}
 
-\section{Step C: the chart}
+\section{Two alignment charts}
 
 \begin{definition}
 \label{def:charts}
-\lean{Cayley.chartB, Cayley.Qm}
+\lean{Cayley.chartB, Cayley.Qm, Cayley.Projective.pose, Cayley.Projective.axial, Cayley.Projective.ray}
 \leanok
-\uses{def:tau, def:cayley}
-The \emph{chart bases} are $B_0 = I$, $B_1 = \mathrm{diag}(1, -1, -1)$,
-$B_2 = \mathrm{diag}(-1, 1, -1)$, $B_3 = \mathrm{diag}(-1, -1, 1)$ (the Klein four-group)
-and $B_4 = \tau$. In chart $j$ the relative rotation with coordinates $r \in \R^3$ is
-$Q_j(r) = B_j\, \mathrm{Cay}(r)$.
+\uses{def:orbit_score, lem:turn}
+Write $Q_j(r)=B_j\mathrm{Cay}(r)$ and $q_j(r)=A_j(1,r)$.
+Let $G_k=(\cos(k\theta_1),0,0,\sin(k\theta_1))$ for $\theta_1=2\pi/15$.
+These quaternions represent $g_{2k}$, which run through all axial symmetries.
+Let $N_0=1$ and $N_1=(0,n)$ represent the identity and the viewing half-turn.
 \end{definition}
 
 \begin{lemma}
-\label{lem:klein_sum}
-\lean{Cayley.klein_trace_sum, Cayley.trace_diag_mul_cay}
+\label{lem:quat_score}
+\lean{Cayley.Projective.Represents.prod, Cayley.Projective.Represents.score, Cayley.Projective.positive_score, Cayley.Projective.choose}
 \leanok
-\uses{def:charts}
-$\sum_{k=0}^{3} \tr(B_k^T X) = 0$ for every $3 \times 3$ matrix $X$, and
+\uses{def:charts, lem:step_orbit, thm:cayley_surj}
+An orbit maximum can be written $Q=Q_j(r)$ with
 \[
-  \tr\bigl(\mathrm{diag}(a, b, c)\,\mathrm{Cay}(x, y, z)\bigr) =
-  \frac{a(1 + x^2 - y^2 - z^2) + b(1 - x^2 + y^2 - z^2) + c(1 - x^2 - y^2 + z^2)}{1 + x^2 + y^2 + z^2}.
+ |\langle N_e q_j(r)G_k,A_a\rangle|\le\|N_e\|\,\|A_j\|^2
+ \quad\text{for every }e,k,a.
 \]
 \end{lemma}
 \begin{proof}
 \leanok
-The diagonal entries of $\sum_k B_k$ vanish; the second identity is a direct
-computation.
+For either base and any quaternion $q$ representing $X$, expanding the
+rotation matrices gives
+$\|q\|^2\|A_j\|^2(1+\tr(B_j^T X))=4\langle q,A_j\rangle^2$.
+The maximum is positive. Choose a base making the last diagonal entry of
+$B_j^T Q$ nonnegative, then an axial symmetry making the sum of the first
+two nonnegative. For the maximizing base, Theorem~\ref{thm:cayley_surj}
+therefore gives the desired Cayley vector.
+Now $\langle q_j(r),A_j\rangle=\|A_j\|^2$. Comparing with the competitor
+and using multiplicativity of the quaternion norm gives the inequality.
 \end{proof}
 
 \begin{lemma}
 \label{lem:step_chart}
-\lean{Cayley.step_chart}
+\lean{Cayley.Projective.phase, Cayley.Projective.planar, Cayley.Projective.Wins.bounds}
 \leanok
-\uses{lem:klein_sum, lem:cayley_trace, thm:cayley_surj}
-Every $Q \in SO(3)$ is $Q_j(r)$ for some $j$ that maximizes $\tr(B_k^T Q)$ over
-$k \in \{0, \dots, 4\}$ and some $r$ with $|r_i| \le 1$ (if $j \le 3$) or $|r_i| \le 2$
-(if $j = 4$).
+\uses{lem:quat_score, lem:theta1}
+Set $R_0=17/16$ and $R_1=1$. The winning chart satisfies
+$\max(|r_0|,|r_1|,2|r_2|)\le R_j$.
 \end{lemma}
 \begin{proof}
 \leanok
-Take any maximizing $j$. By Lemma~\ref{lem:klein_sum} the four Klein traces sum to $0$,
-so the largest trace is
-nonnegative, and Theorem~\ref{thm:cayley_surj} gives $B_j^T Q = \mathrm{Cay}(r)$ with
-$|r|^2 \le 3$. This settles $j = 4$. For $j \le 3$, maximality against the other three
-Klein charts and the trace formula of Lemma~\ref{lem:klein_sum} give
-$4 - 4 r_i^2 \ge 0$ for each $i$.
+Right multiplication by $G_k$ rotates the plane of the scalar and last
+coordinates and the plane of the two middle coordinates.
+For a planar vector choose the phase maximizing its absolute first coordinate.
+Write $(p,t)$ for the components there. The two adjacent phases give
+$|p\cos\theta_1\pm t\sin\theta_1|\le |p|$. Thus
+$|t|\le (1-\cos\theta_1)|p|/\sin\theta_1\le 11|p|/50$.
+Write $L=1+(11/50)^2$. The squared length is at most $Lp^2$.
+
+Apply this estimate to the comparisons of Lemma~\ref{lem:quat_score} with $e=0$.
+The two components are the scalar products of $q_j(r)$ and
+$q_j(r)(0,0,0,1)$ with $A_a$. For $a=j$ their squared sum is
+$\|A_j\|^4(1+r_2^2)$, so $|r_2|\le 11/50$.
+For $a\ne j$ it is $\kappa(r_0^2+r_1^2)$.
+Consequently $r_0^2+r_1^2$ is at most $L/\kappa$ in chart zero and
+$L\kappa$ in chart one. Substitution of $x,y$ gives the stated bounds.
 \end{proof}
 
 \section{The reduced domain}
 
 \begin{definition}
 \label{def:reduced}
-\lean{Cayley.Projective.Admissible, Cayley.Projective.Cover}
+\lean{Cayley.Projective.Wins, Cayley.Projective.Cover}
 \leanok
-\uses{def:charts, def:orbit_score, lem:turn}
-A tuple $(u, v, j, r)$ with $j \in \{0, \dots, 4\}$ is \emph{reduced} if
-\begin{enumerate}
-\item (view) $(u,v)\in[0,1]^2$,
-\item (chart) $\tr(B_k^T Q_j(r)) \le \tr(B_j^T Q_j(r))$ for all $k \le 4$;
-\item (orbit) $F(H^e Q_j(r) g_k) \le F(Q_j(r))$ for all $e \in \{0,1\}$ and $k$, where
-  $H=H(n(u,v))$,
-\item (bounds) $|r_i| \le 1$ if $j \le 3$ and $|r_i| \le 2$ if $j = 4$.
-\end{enumerate}
+\uses{lem:quat_score, lem:step_chart}
+A tuple $(u,v,j,r)$ is \emph{reduced} if $(u,v)\in[0,1]^2$, $j\in\{0,1\}$,
+and $r$ satisfies the orbit inequalities of Lemma~\ref{lem:quat_score}
+and the bounds of Lemma~\ref{lem:step_chart}.
 \end{definition}
 
 \begin{theorem}[Reduction]
@@ -269,43 +283,29 @@ a positive multiple of $n(u,v)$.
 \leanok
 Lemma~\ref{lem:exists_rup_pair} gives a Rupert pair in $SO(3)$. Apply Step~A
 (Lemma~\ref{lem:step_outer}), then Step~B (Lemma~\ref{lem:step_orbit}) to the
-relative rotation, then Step~C (Lemma~\ref{lem:step_chart}) to the orbit-maximal $Q$.
-Step~C does not change $Q$, so the orbit condition persists.
+relative rotation. Lemmas~\ref{lem:quat_score} and~\ref{lem:step_chart}
+place the maximizer in one of the two bounded charts.
 \end{proof}
 
-\section{Blowing up charts 0 and 4}
+\section{Blowing up the alignments}
 \label{sec:blowup}
 
-The alignments $Q=I$ and $Q=\tau$ occur at $r=0$ in charts 0 and 4.
-Near these alignments the separation margin can tend to zero. In these two
-charts write $r=\rho c$ with $c$ on a face of the cube $[-1,1]^3$ and
-$\rho=\max_i |r_i|$.
-
-The geometric idea of this real, directional \emph{blow-up} is to separate the size
-of $r$ from its direction, as in polar coordinates. For $r\ne0$, the direction is
-$c=r/\rho$. At $\rho=0$, all directions represent the same original vector $r=0$,
-but the blown-up space retains them as distinct boundary points. Thus, for each
-fixed outer view, the origin in the relative-rotation coordinates is replaced by
-the surface of a cube recording the possible directions of approach.
-
-For example, on the positive first-coordinate face, write
-\[
-  c=(1,s_0,s_1), \qquad r=(\rho,\rho s_0,\rho s_1),
-  \qquad -1\le s_0,s_1\le1.
-\]
-The other five faces cover the other directions. There are still five continuous
-parameters: $(u,v,s_0,s_1,\rho)$, together with the discrete chart and face labels.
-Using cube faces makes the direction coordinates range over squares and keeps the
-substitution polynomial, which suits the box certificates.
+The alignments $Q=I$ and $Q=\tau$ occur at $r=0$ in their respective charts.
+Near them the separation margin can tend to zero. Separate the size of $r$
+from its direction using $\rho=\max(|r_0|,|r_1|,2|r_2|)$.
+At $\rho=0$ retain all directions as distinct boundary points.
+This directional \emph{blow-up} makes it possible to factor out the vanishing
+radius in the contact test.
 
 \begin{definition}
 \label{def:faces}
-\lean{Cayley.faceR, Cayley.rOf}
+\lean{Cayley.faceR, Cayley.squash, Cayley.rOf}
 \leanok
-For a face index $f \in \{0, \dots, 5\}$ and $(s_0, s_1) \in [-1,1]^2$, $c_f(s_0, s_1)$ is
-the point of face $f$ of $[-1,1]^3$ with free coordinates $(s_0, s_1)$. A point of a
-blown-up chart has coordinates $X = (u, v, s_0, s_1, \rho)$ and Cayley vector
-$r = \rho\, c_f(s_0, s_1)$; a point of charts 1--3 has coordinates $X = (u, v, r_0, r_1, r_2)$.
+For a face index $f\in\{0,\dots,5\}$ let $c_f(s_0,s_1)$ be a point of
+face $f$ of $[-1,1]^3$ with free coordinates $(s_0,s_1)$. Put
+$D_*(d)=(d_0,d_1,d_2/2)$. The coordinates $X=(u,v,s_0,s_1,\rho)$ give
+$r=\rho c$ with $c=D_*(c_f(s_0,s_1))$.
+For example, on the positive first face $r=(\rho,\rho s_0,\rho s_1/2)$.
 \end{definition}
 
 \begin{lemma}

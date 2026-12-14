@@ -110,39 +110,6 @@ def Blocked (n : V) (Q : M) : Prop :=
     (∀ T : VertexIndex, a ⬝ᵥ (exactVertex T).ofLp ≤ a ⬝ᵥ (Q *ᵥ S.ofLp)) ∧
     (∀ T : VertexIndex, b ⬝ᵥ (exactVertex T).ofLp ≤ b ⬝ᵥ (Q *ᵥ S.ofLp))
 
-/-- The statement to be certified on the projective boxes. -/
-def Cover : Prop :=
-  ∀ u ∈ Set.Icc (0 : ℝ) 1, ∀ v ∈ Set.Icc (0 : ℝ) 1, ∀ j : ℕ, j < 5 → ∀ r : V,
-    (∀ i, |r i| ≤ if j = 4 then 2 else 1) →
-    (∀ k < 5, Matrix.trace ((chartB k)ᵀ * Qm j r) ≤ Matrix.trace ((chartB j)ᵀ * Qm j r)) →
-    turn (view u v) ∈ SO3 →
-    (∀ (e : Bool) (k : ℕ),
-      Fsc ((if e then turn (view u v) else 1) * Qm j r * gR k) ≤ Fsc (Qm j r)) →
-    Blocked (view u v) (Qm j r)
-
-/-- Work directly with the viewing row, keeping the original screen basis. -/
-theorem not_rupert_of_cover (hc : Cover) : ¬ IsRupert exactVerts := by
-  intro h
-  obtain ⟨Ro,hRo,Ri,hRi,hpair⟩ := exists_rupPair h
-  obtain ⟨R,hR,S,hS,hpair,hx,hy,hz,hw,hrow⟩ := step_wedge hRo hRi hpair
-  obtain ⟨u,hu,v,hv,d,_,hn⟩ := view_square _ _ _ hx hy hz hw hrow
-  have he : R 2 = d • view u v := by
-    rw [← hn]
-    ext i
-    fin_cases i <;> rfl
-  obtain ⟨T,hT,hpair,horb⟩ := step_orbit_for hR hS hpair
-  have hQ : Rᵀ * T ∈ SO3 := Submonoid.mul_mem _ (SO3_transpose_mem hR) hT
-  obtain ⟨j,hj,r,hQr,hch,hrb⟩ := step_chart _ hQ
-  rw [hQr] at horb hch
-  have hturn := turn_eq hR he
-  obtain ⟨P,hP,a,b,ha,hb,hpa,hpb,hga,hgb⟩ := hc u hu v hv j hj r hrb hch (by
-    rw [hturn]
-    exact Submonoid.mul_mem _ (Submonoid.mul_mem _ (SO3_transpose_mem hR) ZR_mem_SO3) hR)
-    (by rw [hturn]; exact horb)
-  apply two_normals hR hP he ha hb hpa hpb hga hgb
-  rw [← hQr, ← Matrix.mul_assoc, SO3_mul_transpose hR, Matrix.one_mul]
-  exact hpair
-
 end
 end Cayley.Projective
 

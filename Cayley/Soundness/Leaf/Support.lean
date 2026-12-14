@@ -25,7 +25,7 @@ def SupportSound : Prop :=
     ∀ (a : Normal) (pos : Bool),
     checkNormal b (point i j k) (contact b i k) a pos = true →
     ∀ X ∈ b.pts, PointOK b.chart b.face X →
-    let y := Qm b.chart (rOf (kblow b.chart) b.face X) *ᵥ (innerPt i j k).ofLp
+    let y := Qm b.chart (rOf b.face X) *ᵥ (innerPt i j k).ofLp
     0 < vec a ⬝ᵥ y ∧ ∀ T : VertexIndex, vec a ⬝ᵥ (exactVertex T).ofLp ≤ vec a ⬝ᵥ y
 
 theorem gap_of_support (h : SupportSound) : GapSound := by

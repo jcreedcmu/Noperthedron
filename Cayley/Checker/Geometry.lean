@@ -63,7 +63,7 @@ def tauPair (j : Nat) : Option Nat :=
 
 /-- The paired vertex for the blown-up charts. -/
 def pairOf (chart j : Nat) : Option Nat :=
-  if chart = 0 then some j else if chart = 4 then tauPair j else none
+  if chart = 0 then some j else if chart = 1 then tauPair j else none
 
 end Cayley
 

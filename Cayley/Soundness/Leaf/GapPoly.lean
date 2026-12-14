@@ -20,19 +20,20 @@ open Cayley.Checker
 
 section map
 
-variable {R S : Type} (addR subR mulR : R → R → R) (cR : ℤ → R) (xR : Fin 5 → R)
-  (addS subS mulS : S → S → S) (cS : ℤ → S) (xS : Fin 5 → S) (f : R → S)
+variable {R S : Type} (addR subR mulR : R → R → R) (cR : ℤ → R) (xR : Fin 3 → R)
+  (addS subS mulS : S → S → S) (cS : ℤ → S) (xS : Fin 3 → S) (f : R → S)
   (hadd : ∀ a b, f (addR a b) = addS (f a) (f b)) (hsub : ∀ a b, f (subR a b) = subS (f a) (f b))
   (hmul : ∀ a b, f (mulR a b) = mulS (f a) (f b)) (hc : ∀ z, f (cR z) = cS z)
   (hx : ∀ i, f (xR i) = xS i)
 include hadd hsub hmul hc
 
+omit hsub in
 theorem gChart_map (chart : ℕ) (y0 y1 y2 : R) :
-    (f (gChart subR mulR cR addR chart y0 y1 y2).1, f (gChart subR mulR cR addR chart y0 y1 y2).2.1,
-      f (gChart subR mulR cR addR chart y0 y1 y2).2.2) =
-      gChart subS mulS cS addS chart (f y0) (f y1) (f y2) := by
+    (f (gChart mulR cR addR chart y0 y1 y2).1, f (gChart mulR cR addR chart y0 y1 y2).2.1,
+      f (gChart mulR cR addR chart y0 y1 y2).2.2) =
+      gChart mulS cS addS chart (f y0) (f y1) (f y2) := by
   unfold gChart
-  split <;> simp [hadd, hsub, hmul, hc]
+  split <;> simp [hadd, hmul, hc]
 
 omit hadd hsub hmul hc in
 theorem gFace_map (face : ℕ) (a b c : R) :
@@ -49,15 +50,15 @@ theorem gapCore_map (chart face : ℕ) (U : R) (cc hh : ℕ → R) (sx sy sz : R
     f g.b0 = g'.b0 ∧ f g.b1 = g'.b1 ∧
       f g.b2 = g'.b2 ∧ f g.kd = g'.kd ∧ f g.l0 = g'.l0 ∧ f g.l1 = g'.l1 ∧ f g.l2 = g'.l2 := by
   intro g g'
-  have hgc := gChart_map addR subR mulR cR addS subS mulS cS f hadd hsub hmul hc
-  have h1 : ∀ ch y0 y1 y2, f (gChart subR mulR cR addR ch y0 y1 y2).1 =
-      (gChart subS mulS cS addS ch (f y0) (f y1) (f y2)).1 := fun ch y0 y1 y2 => by
+  have hgc := gChart_map addR mulR cR addS mulS cS f hadd hmul hc
+  have h1 : ∀ ch y0 y1 y2, f (gChart mulR cR addR ch y0 y1 y2).1 =
+      (gChart mulS cS addS ch (f y0) (f y1) (f y2)).1 := fun ch y0 y1 y2 => by
     rw [← hgc]
-  have h2 : ∀ ch y0 y1 y2, f (gChart subR mulR cR addR ch y0 y1 y2).2.1 =
-      (gChart subS mulS cS addS ch (f y0) (f y1) (f y2)).2.1 := fun ch y0 y1 y2 => by
+  have h2 : ∀ ch y0 y1 y2, f (gChart mulR cR addR ch y0 y1 y2).2.1 =
+      (gChart mulS cS addS ch (f y0) (f y1) (f y2)).2.1 := fun ch y0 y1 y2 => by
     rw [← hgc]
-  have h3 : ∀ ch y0 y1 y2, f (gChart subR mulR cR addR ch y0 y1 y2).2.2 =
-      (gChart subS mulS cS addS ch (f y0) (f y1) (f y2)).2.2 := fun ch y0 y1 y2 => by
+  have h3 : ∀ ch y0 y1 y2, f (gChart mulR cR addR ch y0 y1 y2).2.2 =
+      (gChart mulS cS addS ch (f y0) (f y1) (f y2)).2.2 := fun ch y0 y1 y2 => by
     rw [← hgc]
   have hf1 := fun face a b c => (gFace_map f face a b c).1
   have hf2 := fun face a b c => (gFace_map f face a b c).2.1
@@ -72,31 +73,30 @@ end map
 open Matrix
 
 /-- The gap-leaf data at a real point `t`. -/
-noncomputable def gapR (b : Box) (S : ℤ × ℤ × ℤ) (t : Fin 5 → ℝ) : GData ℝ :=
+def tail3 (t : Fin 5 → ℝ) : Fin 3 → ℝ := ![t 2,t 3,t 4]
+
+noncomputable def gapR (b : Box) (S : ℤ × ℤ × ℤ) (t : Fin 3 → ℝ) : GData ℝ :=
   gapGen (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t b S
 
 theorem p2_cast (k : ℕ) : ((p2 k : ℤ) : ℝ) = 2 ^ k := by simp [p2]
 
-theorem gChart_real1 (chart : ℕ) (hj : chart < 5) (y0 y1 y2 : ℝ) :
-    (gChart (· - ·) (· * ·) (fun z : ℤ => (z : ℝ)) (· + ·) chart y0 y1 y2).1 =
+theorem gChart_real1 (chart : ℕ) (hj : chart < 2) (y0 y1 y2 : ℝ) :
+    (gChart (· * ·) (fun z : ℤ => (z : ℝ)) (· + ·) chart y0 y1 y2).1 =
       ∑ j : Fin 3, chartMR chart 0 j * ![y0, y1, y2] j := by
   interval_cases chart <;> simp [gChart, chartMR, Checker.chartMI, Fin.sum_univ_three]
 
-theorem gChart_real2 (chart : ℕ) (hj : chart < 5) (y0 y1 y2 : ℝ) :
-    (gChart (· - ·) (· * ·) (fun z : ℤ => (z : ℝ)) (· + ·) chart y0 y1 y2).2.1 =
+theorem gChart_real2 (chart : ℕ) (hj : chart < 2) (y0 y1 y2 : ℝ) :
+    (gChart (· * ·) (fun z : ℤ => (z : ℝ)) (· + ·) chart y0 y1 y2).2.1 =
       ∑ j : Fin 3, chartMR chart 1 j * ![y0, y1, y2] j := by
   interval_cases chart <;> simp [gChart, chartMR, Checker.chartMI, Fin.sum_univ_three]
 
-theorem gChart_real3 (chart : ℕ) (hj : chart < 5) (y0 y1 y2 : ℝ) :
-    (gChart (· - ·) (· * ·) (fun z : ℤ => (z : ℝ)) (· + ·) chart y0 y1 y2).2.2 =
+theorem gChart_real3 (chart : ℕ) (hj : chart < 2) (y0 y1 y2 : ℝ) :
+    (gChart (· * ·) (fun z : ℤ => (z : ℝ)) (· + ·) chart y0 y1 y2).2.2 =
       ∑ j : Fin 3, chartMR chart 2 j * ![y0, y1, y2] j := by
   interval_cases chart <;> simp [gChart, chartMR, Checker.chartMI, Fin.sum_univ_three]
 
-/-- The scale of `β`: `U⁴` (blown up) or `U²`. -/
-noncomputable def betaSc (b : Box) : ℝ :=
-  if b.chart = 0 ∨ b.chart = 4 then ((2 : ℝ) ^ b.K) ^ 4 else ((2 : ℝ) ^ b.K) ^ 2
+noncomputable def betaSc (b : Box) : ℝ := 4 * ((2 : ℝ) ^ b.K) ^ 4
 
-/-- The dyadic numerator of a box coordinate. -/
 theorem kpt_num (b : Box) (t : Fin 5 → ℝ) (i : Fin 5) (j : ℕ) (h : i.val = j) :
     ((b.c.getD j 0 : ℤ) : ℝ) + ((b.h.getD j 0 : ℤ) : ℝ) * t i = 2 ^ b.K * kpt b t i := by
   subst j
@@ -121,57 +121,43 @@ theorem gFace_real (face : ℕ) (U x2 x3 : ℝ) :
     · obtain ⟨k, hk⟩ : ∃ k, face / 2 = k + 2 := ⟨face / 2 - 2, by omega⟩
       simp [hk]
 
-theorem gapR_beta (b : Box) (hj : b.chart < 5) (S : ℤ × ℤ × ℤ) (t : Fin 5 → ℝ) :
-    let g := gapR b S t
-    let r := rOf (kblow b.chart) b.face (kpt b t)
+theorem gapR_beta (b : Box) (hj : b.chart < 2) (S : ℤ × ℤ × ℤ) (t : Fin 5 → ℝ) :
+    let g := gapR b S (tail3 t)
+    let r := rOf b.face (kpt b t)
     let v := chartMR b.chart *ᵥ (cayleyNumeratorMatrix (r 0) (r 1) (r 2) *ᵥ svec S)
     g.b0 = betaSc b * v 0 ∧ g.b1 = betaSc b * v 1 ∧ g.b2 = betaSc b * v 2 ∧
       g.kd = kapJ b.chart * betaSc b * cayleyDenom (r 0) (r 1) (r 2) := by
   intro g r v
   have hF := gFace_real b.face (2 ^ b.K) (kpt b t 2) (kpt b t 3)
-  simp only [g, gapR, gapGen, gapCore, v, r, p2_cast,
+  simp only [g, gapR, gapGen, gapCore, v, r, p2_cast, show tail3 t 0 = t 2 from rfl, show tail3 t 1 = t 3 from rfl, show tail3 t 2 = t 4 from rfl,
     kpt_num b t 2 2 rfl, kpt_num b t 3 3 rfl, kpt_num b t 4 4 rfl]
-  by_cases hbl : b.chart = 0 ∨ b.chart = 4
-  · have hk : kblow b.chart = true := by simp [kblow]; exact hbl
-    simp only [hbl, ↓reduceIte, hF.1, hF.2.1, hF.2.2, gChart_real1 _ hj, gChart_real2 _ hj,
-      gChart_real3 _ hj, betaSc, rOf, hk, svec, kapJ]
-    generalize faceR b.face (kpt b t 2) (kpt b t 3) = fv
-    generalize kpt b t 4 = ρ
-    generalize (2 : ℝ) ^ b.K = U
-    simp only [mulVec, dotProduct, Fin.sum_univ_three, cayleyNumeratorMatrix, cayleyDenom,
-      Pi.smul_apply, smul_eq_mul, of_apply, cons_val', cons_val_zero, cons_val_one, cons_val_two,
-      empty_val', cons_val_fin_one, vecHead, vecTail, Function.comp_apply, Fin.succ_zero_eq_one,
-      Fin.isValue]
-    refine ⟨by ring, by ring, by ring, by ring⟩
-  · have hk : kblow b.chart = false := by simp [kblow]; tauto
-    simp only [hbl, ↓reduceIte, gChart_real1 _ hj, gChart_real2 _ hj,
-      gChart_real3 _ hj, betaSc, rOf, hk, svec, kapJ]
-    generalize kpt b t 2 = x2
-    generalize kpt b t 3 = x3
-    generalize kpt b t 4 = x4
-    generalize (2 : ℝ) ^ b.K = U
-    simp only [mulVec, dotProduct, Fin.sum_univ_three, cayleyNumeratorMatrix, cayleyDenom,
-      of_apply, cons_val', cons_val_zero, cons_val_one, cons_val_two,
-      empty_val', cons_val_fin_one, vecHead, vecTail, Function.comp_apply, Fin.succ_zero_eq_one,
-      Fin.isValue, Bool.false_eq_true, ↓reduceIte]
-    refine ⟨by ring, by ring, by ring, by ring⟩
+  simp only [hF.1, hF.2.1, hF.2.2, gChart_real1 _ hj, gChart_real2 _ hj,
+    gChart_real3 _ hj, betaSc, rOf, svec, kapJ]
+  generalize faceR b.face (kpt b t 2) (kpt b t 3) = fv
+  generalize kpt b t 4 = ρ
+  generalize (2 : ℝ) ^ b.K = U
+  simp only [squash, mulVec, dotProduct, Fin.sum_univ_three, cayleyNumeratorMatrix, cayleyDenom,
+    Pi.smul_apply, smul_eq_mul, of_apply, cons_val', cons_val_zero, cons_val_one, cons_val_two,
+    empty_val', cons_val_fin_one, vecHead, vecTail, Function.comp_apply, Fin.succ_zero_eq_one,
+    Fin.isValue]
+  refine ⟨by ring, by ring, by ring, by ring⟩
 
-theorem gapR_L (b : Box) (hj : b.chart < 5) (hbl : b.chart = 0 ∨ b.chart = 4) (S : ℤ × ℤ × ℤ)
+theorem gapR_L (b : Box) (hj : b.chart < 2) (S : ℤ × ℤ × ℤ)
     (t : Fin 5 → ℝ) :
-    let g := gapR b S t
-    let c := faceR b.face (kpt b t 2) (kpt b t 3)
+    let g := gapR b S (tail3 t)
+    let c := squash (faceR b.face (kpt b t 2) (kpt b t 3))
     let v := chartMR b.chart *ᵥ dividedDisplacement c (kpt b t 4) (svec S)
-    g.l0 = ((2 : ℝ) ^ b.K) ^ 3 * v 0 ∧ g.l1 = ((2 : ℝ) ^ b.K) ^ 3 * v 1 ∧
-      g.l2 = ((2 : ℝ) ^ b.K) ^ 3 * v 2 := by
+    g.l0 = 4 * ((2 : ℝ) ^ b.K) ^ 3 * v 0 ∧ g.l1 = 4 * ((2 : ℝ) ^ b.K) ^ 3 * v 1 ∧
+      g.l2 = 4 * ((2 : ℝ) ^ b.K) ^ 3 * v 2 := by
   intro g c v
   have hF := gFace_real b.face (2 ^ b.K) (kpt b t 2) (kpt b t 3)
-  simp only [g, gapR, gapGen, gapCore, v, c, p2_cast,
-    kpt_num b t 2 2 rfl, kpt_num b t 3 3 rfl, kpt_num b t 4 4 rfl, hbl, ↓reduceIte, hF.1, hF.2.1,
+  simp only [g, gapR, gapGen, gapCore, v, c, p2_cast, show tail3 t 0 = t 2 from rfl, show tail3 t 1 = t 3 from rfl, show tail3 t 2 = t 4 from rfl,
+    kpt_num b t 2 2 rfl, kpt_num b t 3 3 rfl, kpt_num b t 4 4 rfl, hF.1, hF.2.1,
     hF.2.2, gChart_real1 _ hj, gChart_real2 _ hj, gChart_real3 _ hj, svec]
   generalize faceR b.face (kpt b t 2) (kpt b t 3) = fv
   generalize kpt b t 4 = ρ
   generalize (2 : ℝ) ^ b.K = U
-  simp only [mulVec, dotProduct, Fin.sum_univ_three, dividedDisplacement_apply, cross_apply, Pi.add_apply, Pi.smul_apply,
+  simp only [squash, mulVec, dotProduct, Fin.sum_univ_three, dividedDisplacement_apply, cross_apply, Pi.add_apply, Pi.smul_apply,
     smul_eq_mul, cons_val_zero, cons_val_one, cons_val_two,
     cons_val_fin_one, vecHead, vecTail, Function.comp_apply, Fin.succ_zero_eq_one, Fin.isValue]
   refine ⟨by ring, by ring, by ring⟩
@@ -195,8 +181,8 @@ theorem gapCore_get {R S : Type} (g : GData R) (f : R → S) (g' : GData S)
   fin_cases k <;> assumption
 
 /-- A map that commutes with the arithmetic commutes with `gapGen`. -/
-theorem gapGen_map' {R S : Type} (addR subR mulR : R → R → R) (cR : ℤ → R) (xR : Fin 5 → R)
-    (addS subS mulS : S → S → S) (cS : ℤ → S) (xS : Fin 5 → S) (f : R → S)
+theorem gapGen_map' {R S : Type} (addR subR mulR : R → R → R) (cR : ℤ → R) (xR : Fin 3 → R)
+    (addS subS mulS : S → S → S) (cS : ℤ → S) (xS : Fin 3 → S) (f : R → S)
     (hadd : ∀ a b, f (addR a b) = addS (f a) (f b)) (hsub : ∀ a b, f (subR a b) = subS (f a) (f b))
     (hmul : ∀ a b, f (mulR a b) = mulS (f a) (f b)) (hc : ∀ z, f (cR z) = cS z)
     (hx : ∀ i, f (xR i) = xS i) (b : Box) (s : ℤ × ℤ × ℤ) (k : Fin 7) :
@@ -214,7 +200,7 @@ theorem gapPE_int (b : Box) (S : ℤ × ℤ × ℤ) (k : Fin 7) :
     (fun i => pX i.val) (PE.ev fun i => pX i.val) (fun _ _ => rfl) (fun _ _ => rfl)
     (fun _ _ => rfl) (fun _ => by simp [PE.ev]) (fun _ => rfl) b S k
 
-theorem gapPE_real (b : Box) (S : ℤ × ℤ × ℤ) (t : Fin 5 → ℝ) (k : Fin 7) :
+theorem gapPE_real (b : Box) (S : ℤ × ℤ × ℤ) (t : Fin 3 → ℝ) (k : Fin 7) :
     ((gapPE b S).get k).ev t = (gapR b S t).get k :=
   gapGen_map' PE.add PE.sub PE.mul PE.c PE.x (· + ·) (· - ·) (· * ·) (fun z => (z : ℝ)) t
     (PE.ev t) (fun _ _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl) (fun _ => rfl) (fun _ => rfl)
@@ -233,7 +219,7 @@ theorem gapPE_nrm (b : Box) (S : ℤ × ℤ × ℤ) (k : Fin 7) :
 /-! ## Degrees -/
 
 /-- The degree instance of `gapGen`. -/
-def gapDeg (b : Box) (S : ℤ × ℤ × ℤ) : GData (Fin 5 → ℕ) :=
+def gapDeg (b : Box) (S : ℤ × ℤ × ℤ) : GData (Fin 3 → ℕ) :=
   gapGen (fun a c i => max (a i) (c i)) (fun a c i => max (a i) (c i)) (fun a c i => a i + c i)
     (fun _ _ => 0) (fun j i => if j = i then 1 else 0) b S
 
@@ -246,12 +232,12 @@ theorem gapPE_deg (b : Box) (S : ℤ × ℤ × ℤ) (k : Fin 7) :
 theorem gapDeg_data (b : Box) (S : ℤ × ℤ × ℤ) :
     gapDeg b S = gapDeg ⟨b.chart, b.face, 0, [], []⟩ (0, 0, 0) := rfl
 
-theorem gapDeg_closed : ∀ chart < 5, ∀ face < 6, ∀ k : Fin 7, ∀ i : Fin 5,
+theorem gapDeg_closed : ∀ chart < 2, ∀ face < 6, ∀ k : Fin 7, ∀ i : Fin 3,
     (gapDeg ⟨chart, face, 0, [], []⟩ (0, 0, 0)).get k i ≤ 2 := by
   decide +kernel
 
-theorem gapDeg_le (b : Box) (hj : b.chart < 5) (hf : b.face < 6) (S : ℤ × ℤ × ℤ)
-    (k : Fin 7) (i : Fin 5) : (gapDeg b S).get k i ≤ 2 := by
+theorem gapDeg_le (b : Box) (hj : b.chart < 2) (hf : b.face < 6) (S : ℤ × ℤ × ℤ)
+    (k : Fin 7) (i : Fin 3) : (gapDeg b S).get k i ≤ 2 := by
   rw [gapDeg_data]; exact gapDeg_closed _ hj _ hf k i
 
 end Cayley

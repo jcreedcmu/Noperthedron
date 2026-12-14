@@ -14,7 +14,7 @@ namespace CayleyCert
 
 /-! ## Text format
 
-The P1 header precedes 15 trees in rootBox order. Each split is followed by the lower subtree and
+The P2 header precedes 12 trees in rootBox order. Each split is followed by the lower subtree and
 then the upper subtree. Only the split axes and leaf witnesses are stored. -/
 
 def encodeNormal (a : Normal) := s!"{a.top}:{a.x}:{a.y}:{a.z}"
@@ -51,7 +51,10 @@ def parseTree : Nat → Parser Tree
         if d >= 5 then fail "invalid split axis"
         separator
         return Tree.split d (← parseTree n) (← parseTree n)
-      | 'D' => pure (Tree.dom (← digits))
+      | 'D' => do
+        let code ← digits
+        if code >= 120 then fail "invalid orbit code"
+        pure (Tree.dom code)
       | 'W' => pure (Tree.witness (← digits) (← skipChar ':' *> digits) (← skipChar ':' *> digits)
           (← parseNormal) (← parseNormal))
       | c => fail s!"unknown tree token '{c}'"
@@ -60,10 +63,10 @@ def parseTree : Nat → Parser Tree
 
 def parseAll (s : String) : Except String (Array Tree) := Parser.run (do
   ws
-  skipString "P1"
+  skipString "P2"
   separator
   let mut roots := #[]
-  for _ in [:15] do
+  for _ in [:12] do
     roots := roots.push (← parseTree 200)
   eof
   return roots) s
@@ -119,7 +122,7 @@ def search (roots : List Nat) (path : Option System.FilePath) : IO Unit := do
   let work := roots.map fun r =>
     (Array.range 16).map fun i => Task.spawn fun _ => searchPiece r i path.isSome
   let mut total : Stats := {}
-  let mut out := "P1 "
+  let mut out := "P2 "
   for r in roots, jobs in work do
     let (s, text) ← assemble r 0 jobs path.isSome (Search.pieceAxes r)
     IO.println s!"root {r}: {s}"
@@ -156,8 +159,8 @@ def check (path : System.FilePath) : IO Unit := do
 
 def rootIndex (s : String) : IO Nat := do
   if let some r := s.toNat? then
-    if r < 15 then return r
-  throw <| IO.userError "expected root index 0–14"
+    if r < 12 then return r
+  throw <| IO.userError "expected root index 0–11"
 
 def coordinate (s : String) : IO Float := do
   let .ok (.num n) := Lean.Json.parse s | throw <| IO.userError s!"invalid coordinate: {s}"
@@ -171,8 +174,8 @@ def margin (x : Float) : String :=
 
 def run (args : List String) : IO Unit := do
   match args with
-  | ["export", file] => search (List.range 15) (some file)
-  | ["search"] => search (List.range 15) none
+  | ["export", file] => search (List.range 12) (some file)
+  | ["search"] => search (List.range 12) none
   | ["search", r] => search [← rootIndex r] none
   | ["check", file] => check file
   | ["probe", r, u, v, x, y, z] =>
@@ -180,7 +183,7 @@ def run (args : List String) : IO Unit := do
     let (gap, i, n) ← IO.ofExcept <| Search.probe (← rootIndex r) coords
     IO.println s!"maximum relative edge violation {margin gap} at vertex {i}, outer hull has {n} edges"
   | _ => throw <| IO.userError <|
-      "usage: cayleyCert (export FILE | search [ROOT] | check FILE | probe ROOT U V X Y Z)"
+      "usage: cayleyCert (export FILE | search [ROOT] | check FILE | probe ROOT U V S0 S1 RHO)"
 
 end CayleyCert
 

@@ -9,7 +9,7 @@ public import Cayley.Checker.EvalNat
 # Integer data for the checker
 
 Boxes with integer coordinates, the vertices as integers, packed support scores, and the
-integer chart bases and group elements used by `Cayley.Checker.Leaf`.
+integer chart bases used by `Cayley.Checker.Leaf`.
 
 Scales: box coordinates are integers over `U = 2^K`; vertices are integers over `2^80`.
 -/
@@ -81,36 +81,12 @@ def p2 (k : Nat) : Int := ((2 ^ k : Nat) : Int)
 /-- The chart base `M_j` (integer entries; `B_j = M_j / κ_j`). -/
 def chartMI : Nat → Int × Int × Int × Int × Int × Int × Int × Int × Int
   | 0 => (1, 0, 0, 0, 1, 0, 0, 0, 1)
-  | 1 => (1, 0, 0, 0, -1, 0, 0, 0, -1)
-  | 2 => (-1, 0, 0, 0, 1, 0, 0, 0, -1)
-  | 3 => (-1, 0, 0, 0, -1, 0, 0, 0, 1)
   | _ => (-(c3x * c3x - c3y * c3y), -(2 * c3x * c3y), 0, -(2 * c3x * c3y), c3x * c3x - c3y * c3y, 0,
           0, 0, -kappaTau)
 
 def chartKI : Nat → Int
-  | 4 => kappaTau
+  | 1 => kappaTau
   | _ => 1
-
-/-- The paired vertex for the blown-up charts. -/
-def kPair (chart j : Nat) : Option Nat := pairOf chart j
-
-/-- `Aᵀ B` for integer matrices. -/
-def mtm (A B : Int × Int × Int × Int × Int × Int × Int × Int × Int) :
-    Int × Int × Int × Int × Int × Int × Int × Int × Int :=
-  let (a00, a01, a02, a10, a11, a12, a20, a21, a22) := A
-  let (b00, b01, b02, b10, b11, b12, b20, b21, b22) := B
-  (a00 * b00 + a10 * b10 + a20 * b20, a00 * b01 + a10 * b11 + a20 * b21, a00 * b02 + a10 * b12 + a20 * b22,
-   a01 * b00 + a11 * b10 + a21 * b20, a01 * b01 + a11 * b11 + a21 * b21, a01 * b02 + a11 * b12 + a21 * b22,
-   a02 * b00 + a12 * b10 + a22 * b20, a02 * b01 + a12 * b11 + a22 * b21, a02 * b02 + a12 * b12 + a22 * b22)
-
-/-- Integer matrix product. -/
-def mmI (A B : Int × Int × Int × Int × Int × Int × Int × Int × Int) :
-    Int × Int × Int × Int × Int × Int × Int × Int × Int :=
-  let (a00, a01, a02, a10, a11, a12, a20, a21, a22) := A
-  let (b00, b01, b02, b10, b11, b12, b20, b21, b22) := B
-  (a00 * b00 + a01 * b10 + a02 * b20, a00 * b01 + a01 * b11 + a02 * b21, a00 * b02 + a01 * b12 + a02 * b22,
-   a10 * b00 + a11 * b10 + a12 * b20, a10 * b01 + a11 * b11 + a12 * b21, a10 * b02 + a11 * b12 + a12 * b22,
-   a20 * b00 + a21 * b10 + a22 * b20, a20 * b01 + a21 * b11 + a22 * b21, a20 * b02 + a21 * b12 + a22 * b22)
 
 end Cayley.Checker
 

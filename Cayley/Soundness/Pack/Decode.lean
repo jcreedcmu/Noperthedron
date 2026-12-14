@@ -76,7 +76,7 @@ theorem odig_div {c : ℤ} (hc : |c| < O) :
   · apply Nat.div_eq_of_lt_le <;> omega
 
 /-- The Kronecker point of a layout. -/
-def kron (L : Layout) (i : Fin 5) : ℤ := 2 ^ (PW * L.s i)
+def kron (L : Layout) (i : Fin 3) : ℤ := 2 ^ (PW * L.s i)
 
 end Cayley.Pack
 

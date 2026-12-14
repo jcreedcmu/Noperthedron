@@ -1,7 +1,6 @@
 module
 
 public import Cayley.Soundness.Leaf.GapSound
-public import Cayley.Soundness.Leaf.DomPoly
 public import Cayley.Soundness.Leaf.Support
 
 @[expose] public section
@@ -54,9 +53,12 @@ theorem polynomial_norm :
 
 theorem polynomial_bound {pair : Option ℕ} {pos : Bool} (hb : Inv b)
     (ok : checkNormal b S pair a pos = true) {t : Fin 5 → ℝ} (ht : ∀ i, |t i| ≤ 1) :
-    (margin b a pair.isSome : ℝ) ≤ (polynomial b S a pair.isSome).ev t := by
+    (margin b a pair.isSome : ℝ) ≤ (polynomial b S a pair.isSome).ev (tail3 t) := by
   simp only [checkNormal, Bool.and_eq_true, Nat.blt_eq] at ok
-  apply bernGE_le (polynomial_fits _ _ _ _ hb) _ _ ht
+  have ht' : ∀ i, |tail3 t i| ≤ 1 := by
+    intro i
+    fin_cases i <;> simp [tail3,ht]
+  apply bernGE_le (polynomial_fits _ _ _ _ hb) _ _ ht'
   · apply bern_room
     rw [polynomial_norm]
     exact ok.1.2
@@ -76,15 +78,15 @@ theorem svec_eq : svec S = (2 : ℝ)^80 • sR S := by
   field_simp
 
 theorem polynomial_real (hb : Inv b) (t : Fin 5 → ℝ) :
-    let r := rOf (kblow b.chart) b.face (kpt b t)
-    (polynomial b S a false).ev t =
+    let r := rOf b.face (kpt b t)
+    (polynomial b S a false).ev (tail3 t) =
       kapJ b.chart * betaSc b * cayleyDenom (r 0) (r 1) (r 2) *
       (2^80 * weight a (Qm b.chart r *ᵥ sR S) - a.score) := by
   intro r
-  obtain ⟨h0,h1,h2,h3,-,-,-⟩ := gapPE_fields_real b S t
+  obtain ⟨h0,h1,h2,h3,-,-,-⟩ := gapPE_fields_real b S (tail3 t)
   obtain ⟨e0,e1,e2,e3⟩ := gapR_beta b hb.chart S t
   let v := chartMR b.chart *ᵥ (cayleyNumeratorMatrix (r 0) (r 1) (r 2) *ᵥ svec S)
-  have e : (polynomial b S a false).ev t = betaSc b * weight a v -
+  have e : (polynomial b S a false).ev (tail3 t) = betaSc b * weight a v -
       a.score * (kapJ b.chart * betaSc b * cayleyDenom (r 0) (r 1) (r 2)) := by
     simp only [polynomial, form, Bool.false_eq_true, ite_false, PE.ev, h0,h1,h2,h3,e0,e1,e2,e3]
     change (a.x:ℝ) * (betaSc b * v 0) + a.y * (betaSc b * v 1) +
@@ -98,18 +100,18 @@ theorem polynomial_real (hb : Inv b) (t : Fin 5 → ℝ) :
     mulVec_smul, weight_smul]
   ring
 
-theorem polynomial_contact (hb : Inv b) (hbl : b.chart = 0 ∨ b.chart = 4) (t : Fin 5 → ℝ) :
-    let c := faceR b.face (kpt b t 2) (kpt b t 3)
-    (polynomial b S a true).ev t = kapJ b.chart * ((2:ℝ)^b.K)^3 * 2^80 *
+theorem polynomial_contact (hb : Inv b) (t : Fin 5 → ℝ) :
+    let c := squash (faceR b.face (kpt b t 2) (kpt b t 3))
+    (polynomial b S a true).ev (tail3 t) = kapJ b.chart * (4 * ((2:ℝ)^b.K)^3) * 2^80 *
       weight a (chartB b.chart *ᵥ dividedDisplacement c (kpt b t 4) (sR S)) := by
   intro c
-  obtain ⟨-, -, -, -, h4,h5,h6⟩ := gapPE_fields_real b S t
-  obtain ⟨e4,e5,e6⟩ := gapR_L b hb.chart hbl S t
+  obtain ⟨-, -, -, -, h4,h5,h6⟩ := gapPE_fields_real b S (tail3 t)
+  obtain ⟨e4,e5,e6⟩ := gapR_L b hb.chart S t
   let v := chartMR b.chart *ᵥ dividedDisplacement c (kpt b t 4) (svec S)
-  have e : (polynomial b S a true).ev t = ((2:ℝ)^b.K)^3 * weight a v := by
+  have e : (polynomial b S a true).ev (tail3 t) = 4 * ((2:ℝ)^b.K)^3 * weight a v := by
     simp only [polynomial, form, ite_true, PE.ev, h4,h5,h6,e4,e5,e6]
-    change (a.x:ℝ) * ((2^b.K)^3 * v 0) + a.y * ((2^b.K)^3 * v 1) +
-      a.z * ((2^b.K)^3 * v 2) = _
+    change (a.x:ℝ) * (4 * (2^b.K)^3 * v 0) + a.y * (4 * (2^b.K)^3 * v 1) +
+      a.z * (4 * (2^b.K)^3 * v 2) = _
     simp [weight,vec,dotProduct,Fin.sum_univ_three]
     ring
   rw [e]
