@@ -11,65 +11,63 @@ by Jakob Steininger & Sergey Yurkevich (`[SY25]`) does not
 
 The proof is written in Lean 4 and depends only on the three standard axioms `[propext, Classical.choice, Quot.sound]`.
 
-Unlike the proof from [SY25], this one uses Cayley coordinates (closely related to quaternions)
-to parametrize rotations.
-Doing so sidesteps the need for much of [SY25]'s more intricate trigonometry and vector calculus.
-Poses near the aligned configurations are handled via an "exact
-blow-up" instead of the Local Theorem of [SY25].
+Cayley coordinates express rotations as rational functions. Near aligned
+configurations, a change of variables isolates a factor that vanishes at
+alignment. The usual polynomial checks then apply to the remaining factor.
+[The design notes](Cayley/DESIGN.md) explain the reduction and the case analysis.
 
 An earlier proof that follows [SY25] closely is preserved at the tag
 [`lean-v4.35.0`](https://github.com/jcreedcmu/Noperthedron/tree/lean-v4.35.0).
 
 ## Statement
 
-A full problem statement that uses only Mathlib definitions lives in
-[Noperthedron/MainTheorem.lean](Noperthedron/MainTheorem.lean).
-The vertices of the Noperthedron are defined as `exactVerts` in [Noperthedron/Vertices/Exact.lean](Noperthedron/Vertices/Exact.lean).
-The final top-level proof lives in
-[CayleyKernel/Main.lean](CayleyKernel/Main.lean):
+[Noperthedron/MainTheorem.lean](Noperthedron/MainTheorem.lean) defines the Rupert
+property and the existence statement using only Mathlib imports. A polyhedron
+has the Rupert property if the projection of one rotated copy can be translated
+strictly inside the projection of another.
+[Noperthedron/Vertices/Exact.lean](Noperthedron/Vertices/Exact.lean) defines the
+vertices of the Noperthedron. [CayleyKernel/Main.lean](CayleyKernel/Main.lean)
+proves that this particular polyhedron lacks the Rupert property and thus
+establishes the existence result.
+
+After building the project, you can check both statements in Lean.
 
 ```lean
-theorem Cayley.Kernel.noperthedron_not_rupert : ¬ IsRupert exactVerts
-theorem Cayley.Kernel.exists_not_rupert : ExistsNonRupertPolyhedron
+import CayleyKernel.Main
+
+#check (Cayley.Kernel.noperthedron_not_rupert : ¬ IsRupert Noperthedron.exactVerts)
+#check (Cayley.Kernel.exists_not_rupert : ExistsNonRupertPolyhedron)
+#print axioms Cayley.Kernel.exists_not_rupert
 ```
 
-## Layout
+## How the proof fits together
 
-| Path | Library | Contents |
-| --- | --- | --- |
-| `Noperthedron/` | `Noperthedron` | the statement, the exact vertices, and the reduction to rotation-only poses |
-| `Cayley/Checker/` | `CayleyChecker` (Mathlib-free) | the checker the kernel runs |
-| `Cayley/Soundness/` | `Cayley` | `Cayley.kernel_sound`: if the checker accepts a tree for each of the 15 root boxes, the Noperthedron is not Rupert |
-| [CayleySearch.lean](CayleySearch.lean) | `CayleySearch` | native Lean search for integer witnesses |
-| `CayleyKernel/` | `CayleyKernel` | proof assembly, 16 parallel batches, and the main theorem |
-| `search/`, `CayleyCert.lean` | Rust, `cayleyCert` | optional standalone search and native check of exported trees |
-
-The checker, in `Cayley/Checker/`:
-
-* `Geometry`, `Data`: the integer tables (trigonometric constants, vertices, charts) and the
-  type `Box` of boxes in pose space. `EvalNat` is a small elaborator that computes the
-  packed vertex tables as numerals.
-* `Leaf`: Kronecker-packed polynomial bounds, and the gap, blended gap and domain leaf tests
-  built on them.
-* `Tree`: certificate trees, the 15 root boxes, and the tree walk `checkTree`.
-
-Its soundness proof, in `Cayley/Soundness/`:
-
-* `Reduction/`: from `IsRupert exactVerts` to a Rupert pair `(s(u,v), s(u,v)·B_j·Cay(r))` in
-  the reduced domain (a wedge of outer views, an orbit-maximal relative rotation, a 5-chart
-  Cayley atlas).
-* `Tables/`: the checker's tables of `cos/sin(2πk/15)`, the vertices and the symmetries are
-  within explicit errors of the true values.
-* `Pack/`: the packed polynomial arithmetic and its lower bounds (coefficient bounds and
-  quadratic Bernstein bounds) are sound on `[-1,1]⁵`.
-* `Leaf/`: each leaf kind is sound (gap separation by a vertex or by a point on a segment
-  between two vertices, the blown-up paired test, disk, wedge, chart and orbit exclusions).
-* `Tree`, `Main`: the tree walk, the coverage of the reduced domain by the 15 root boxes, and
-  `kernel_sound`.
+1. **Reduce the geometry.** [Shadow.lean](Cayley/Soundness/Reduction/Shadow.lean)
+   uses central symmetry to eliminate the translation.
+   [Reduced.lean](Cayley/Soundness/Reduction/Reduced.lean) uses rotational symmetries
+   and five Cayley charts to restrict the remaining possibilities.
+   [Main.lean](Cayley/Soundness/Main.lean) shows that 15 boxes cover them.
+2. **Find a certificate.** [CayleySearch.lean](CayleySearch.lean) uses floating-point
+   arithmetic to search for a tree of subdivisions. Each leaf gives either a reason
+   the box lies outside the reduced domain or a direction showing that an inner
+   point cannot project strictly inside the outer shadow. That point can be a
+   vertex or a point on a segment between two vertices.
+3. **Check the certificate.** The [checker](Cayley/Checker/) uses exact integer
+   arithmetic and imports no Mathlib modules.
+   [Leaf.lean](Cayley/Checker/Leaf.lean) checks the individual witnesses.
+   [Tree.lean](Cayley/Checker/Tree.lean) defines what it means for a box to have an
+   accepted tree. [Prove.lean](CayleyKernel/Prove.lean) asks the kernel to check
+   subtrees of at most 16 leaves by reflexivity, then combines the results using
+   `certified_split`.
+4. **Connect the checks to the geometry.** The [soundness proof](Cayley/Soundness/)
+   bounds the errors in the [integer tables](Cayley/Soundness/Tables/), verifies
+   the [packed polynomial bounds](Cayley/Soundness/Pack/) and proves that
+   [each leaf test](Cayley/Soundness/Leaf/) rules out a Rupert pose.
+   [`Cayley.kernel_sound`](Cayley/Soundness/Main.lean) applies this result to
+   the 15 root boxes.
 
 `Cayley/Soundness/Reduction/CayleyMatrix.lean` is ported from
 [NopertTriakisTetrahedron](https://github.com/dwrensha/NopertTriakisTetrahedron) (Apache-2.0).
-[`Cayley/DESIGN.md`](Cayley/DESIGN.md) describes the mathematics.
 
 ## Building
 
@@ -80,11 +78,11 @@ lake exe cache get
 lake build
 ```
 
-This builds the proof through `Cayley.Kernel.exists_not_rupert`. Lake compiles the
-[search](CayleySearch.lean) to native code. During elaboration the search proposes
-a tree for one box at a time. The kernel checks each small subtree by reflexivity
-using exact integer arithmetic. See [the design notes](Cayley/DESIGN.md#the-certificate).
-The build needs no Rust toolchain, precomputed certificate, or generated Lean source.
+`lake build` runs the search and checks the proof through
+`Cayley.Kernel.exists_not_rupert`. Lake compiles the Lean search to native code.
+Each worker searches one piece of a root box at a time and constructs the
+proof terms in memory. No separate certificate files or generated Lean sources
+are needed.
 
 With the soundness proof and dependencies already built, a 16-core run took
 4 min 51 s to search and kernel-check all 15 roots. Peak memory sampled across
@@ -113,14 +111,21 @@ lake build +CayleyKernel.Batch{12..15}
 lake build
 ```
 
+### Optional Rust search
+
+The [Rust search](search/) is a standalone tool for experimenting with certificates.
+[`cayleyCert`](CayleyCert.lean) can check its exported trees natively.
+Neither tool is required for the Lean proof.
+
 ## Blueprint
 
-The [blueprint](blueprint/src) describes the mathematics of the proof and links each step
-to its Lean declaration. To build it, install
-[leanblueprint](https://github.com/PatrickMassot/leanblueprint) (`pip install leanblueprint`)
-and run
+The [blueprint](blueprint/src) describes the mathematics and links the proofs to
+their Lean declarations. To build it locally, first run `lake build`. Install
+[leanblueprint and its Graphviz dependencies](https://github.com/PatrickMassot/leanblueprint#installation)
+and a TeX distribution with `latexmk` and [XeLaTeX](blueprint/src/latexmkrc).
+From the repository root, run
 
-```
-leanblueprint all      # HTML and PDF, and check that every \lean{} name exists
-leanblueprint serve    # serve the HTML locally
+```sh
+leanblueprint all      # Build the PDF and HTML and check the Lean declaration names
+leanblueprint serve    # Serve the HTML locally
 ```
