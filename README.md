@@ -11,10 +11,11 @@ by Jakob Steininger & Sergey Yurkevich (`[SY25]`) does not
 
 The proof is written in Lean 4 and depends only on the three standard axioms `[propext, Classical.choice, Quot.sound]`.
 
-Cayley coordinates express rotations as rational functions. Near aligned
-configurations, a change of variables isolates a factor that vanishes at
-alignment. The usual polynomial checks then apply to the remaining factor.
-[The design notes](Cayley/DESIGN.md) explain the reduction and the case analysis.
+Unlike the proof from [SY25], this one uses Cayley coordinates (closely related to quaternions)
+to parametrize rotations.
+Doing so sidesteps the need for much of [SY25]'s more intricate trigonometry and vector calculus.
+Poses near the aligned configurations are handled via an "exact
+blow-up" instead of the Local Theorem of [SY25].
 
 An earlier proof that follows [SY25] closely is preserved at the tag
 [`lean-v4.35.0`](https://github.com/jcreedcmu/Noperthedron/tree/lean-v4.35.0).
@@ -41,6 +42,8 @@ import CayleyKernel.Main
 ```
 
 ## How the proof fits together
+
+[The design notes](Cayley/DESIGN.md) explain the reduction and the case analysis.
 
 1. **Reduce the geometry.** [Shadow.lean](Cayley/Soundness/Reduction/Shadow.lean)
    uses central symmetry to eliminate the translation.
