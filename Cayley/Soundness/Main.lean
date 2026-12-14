@@ -8,8 +8,7 @@ public import Cayley.Soundness.Reduction.Reduced
 /-!
 # The main soundness theorem of the kernel checker
 
-If each of the 15 root boxes carries a checked skeleton whose holes are checked hole-free
-subtrees, then the Noperthedron is not Rupert.
+If each of the 15 root boxes has a checked tree, the Noperthedron is not Rupert.
 -/
 
 namespace Cayley
@@ -135,39 +134,13 @@ theorem cover {u v : ℝ} {j : ℕ} {r : Fin 3 → ℝ} (hred : Reduced u v j r)
 
 /-! ## Assembly -/
 
-theorem AllOK_mem {P : List (Box × Tree)} (h : AllOK P) :
-    ∀ p ∈ P, checkTree false p.1 p.2 = true := by
-  induction P with
-  | nil => simp
-  | cons q P ih =>
-    obtain ⟨b, t⟩ := q
-    intro p hp
-    rcases List.mem_cons.1 hp with rfl | hp
-    · exact h.1
-    · exact ih h.2 p hp
-
-/-- A root skeleton whose holes are checked hole-free subtrees covers its box. -/
-theorem root_covered (b : Box) (hb : Inv b) (S : Tree) (P : List (Box × Tree))
-    (hs : checkTree true b S = true) (hh : holes b S = P.map Prod.fst) (ha : AllOK P) :
-    Covered b := by
-  apply walk true S b hb hs
-  intro _ x hx hix
-  rw [hh, List.mem_map] at hx
-  obtain ⟨p, hp, rfl⟩ := hx
-  exact covered_of_check p.1 hix p.2 (AllOK_mem ha p hp)
-
-/-- The certificate facts for one root box. -/
-def RootOK (i : ℕ) : Prop :=
-  ∃ S : Tree, ∃ P : List (Box × Tree),
-    checkTree true (rootBox i) S = true ∧ holes (rootBox i) S = P.map Prod.fst ∧ AllOK P
-
 /-- **Main soundness theorem.** Certificates for the 15 root boxes refute Rupertness. -/
-theorem kernel_sound (h : ∀ i < 15, RootOK i) : ¬ IsRupert exactVerts := by
+theorem kernel_sound (h : ∀ i < 15, Certified (rootBox i)) : ¬ IsRupert exactVerts := by
   intro hR
   obtain ⟨u, v, j, r, hred, hrup⟩ := reduction hR
   obtain ⟨i, hi, X, hX, hc, hu, hv, hr, hpt⟩ := cover hred
-  obtain ⟨S, P, hs, hh, ha⟩ := h i hi
-  apply root_covered (rootBox i) (rootBox_inv i hi) S P hs hh ha X hX hpt
+  obtain ⟨tr, ht⟩ := h i hi
+  apply walk tr (rootBox i) (rootBox_inv i hi) ht X hX hpt
   rw [hc]; unfold Bad; rw [hu, hv, hr]
   exact ⟨hred, hrup⟩
 

@@ -1,5 +1,5 @@
 name = "Noperthedron"
-defaultTargets = ["Noperthedron", "CayleyChecker", "Cayley"]
+defaultTargets = ["Noperthedron", "CayleyChecker", "Cayley", "CayleyKernel"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -27,35 +27,31 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "Noperthedron"
 
-# Patched copy of the `checkdecls` dependency's executable (see CheckDecls.lean):
-# checks blueprint declarations against the defaultTargets libraries only, so
-# the build-on-demand CayleyKernel lib (which needs generated data) doesn't break CI.
-# Defined in the root package so `lake exe checkdecls` resolves to it.
-[[lean_exe]]
-name = "checkdecls"
-root = "CheckDecls"
-supportInterpreter = true
-weakLinkArgs = ["-lLake"]
-
 # The rational-coordinate (Cayley) proof; see Cayley/DESIGN.md.
-# The Mathlib-free checker that the kernel runs.
-[[lean_lib]]
-name = "CayleyChecker"
-globs = ["CayleyChecker", "Cayley.Checker.+"]
-
 # Soundness of the kernel checker (`Cayley.kernel_sound`). Builds without any
 # generated data.
 [[lean_lib]]
 name = "Cayley"
 globs = ["Cayley", "Cayley.Soundness.+"]
 
-# The kernel-only proof: elaboration-time loader and generated chunk modules
-# (`cayleyCert gen`). Not a default target.
+# The Mathlib-free checker that the kernel runs.
+[[lean_lib]]
+name = "CayleyChecker"
+globs = ["CayleyChecker", "Cayley.Checker.+"]
+
+# Independent proof batches and the final kernel-checked theorem.
 [[lean_lib]]
 name = "CayleyKernel"
+roots = ["CayleyKernel.Main"]
 globs = ["CayleyKernel.+"]
 
 [[lean_exe]]
 name = "cayleyCert"
 root = "CayleyCert"
+buildType = "release"
+
+# Compile the floating-point search for use by the certificate elaborator.
+[[lean_lib]]
+name = "CayleySearch"
+precompileModules = true
 buildType = "release"

@@ -9,8 +9,8 @@ using only the standard axioms.
 The overall strategy agrees with~\cite{polyhedron.without.rupert}: reduce to purely
 rotational passages, use the symmetries of the Noperthedron to shrink the space of
 rotation pairs to a bounded box, cover that box by a large tree of sub-boxes, and
-exclude each sub-box by exhibiting an inner vertex whose shadow lies outside the outer
-shadow. The details differ in several ways.
+exclude each sub-box using the domain constraints or by exhibiting an inner point
+whose shadow cannot lie strictly inside the outer shadow. The details differ in several ways.
 
 \begin{itemize}
 \item \textbf{Rational coordinates.} Rotations are parametrized by Cayley
@@ -32,6 +32,6 @@ shadow. The details differ in several ways.
   from its coefficients or from its Bernstein coefficients.
 \end{itemize}
 
-The case analysis is a tree with $212{,}601$ leaves. It is produced by an untrusted
-floating-point search and checked by a Lean function that the kernel evaluates
+The case analysis uses 15 trees. Lean finds the trees by floating-point search
+during elaboration and checks them by exact arithmetic in the kernel
 (Chapter~\ref{chap:main}).

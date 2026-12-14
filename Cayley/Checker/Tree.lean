@@ -8,8 +8,7 @@ public import Cayley.Checker.Leaf
 # Kernel tree walk
 
 Boxes are `Box`es (integers over `2^K`); a split halves one radius, doubling the common
-scale first when that radius is odd. `.hole` leaves mark subtrees that are checked by separate
-theorems (see `holes`).
+scale first when that radius is odd.
 -/
 
 namespace Cayley.Checker
@@ -19,7 +18,6 @@ inductive Tree where
   | dom (code : Nat)
   | gap (s : Nat) (w0 w1 : Int)
   | blend (a c k : Nat) (w0 w1 : Int)
-  | hole
 
 /-- Halve the radius in direction `d`. -/
 def Box.split (b : Box) (d : Nat) : Box × Box :=
@@ -42,25 +40,25 @@ def rootBox (i : Nat) : Box :=
   else if i < 9 then ⟨0, i - 3, 2, [2, 1, 0, 0, 2], [2, 1, 4, 4, 2]⟩
   else ⟨4, i - 9, 2, [2, 1, 0, 0, 4], [2, 1, 4, 4, 4]⟩
 
-/-- Check every leaf; `.hole` leaves pass exactly when `hok` (holes are then covered by
-separate theorems, see `holes`). -/
-def checkTree (hok : Bool) (b : Box) : Tree → Bool
-  | .split d l r => checkTree hok (b.split d).1 l && checkTree hok (b.split d).2 r
+/-- Check every leaf by exact integer arithmetic. -/
+def checkTree (b : Box) : Tree → Bool
+  | .split d l r => checkTree (b.split d).1 l && checkTree (b.split d).2 r
   | .dom code => pDomOK b code
   | .gap s w0 w1 => pGapOK b s w0 w1
   | .blend a c k w0 w1 => pBlendOK b a c k w0 w1
-  | .hole => hok
 
-/-- The boxes of the holes, left to right. -/
-def holes (b : Box) : Tree → List Box
-  | .split d l r => holes (b.split d).1 l ++ holes (b.split d).2 r
-  | .hole => [b]
-  | _ => []
+/-- Hide the tree once it has been checked. This lets the kernel check small
+subtrees independently, without reducing them again at each ancestor. -/
+def Certified (b : Box) : Prop := ∃ t, checkTree b t = true
 
-/-- Every (box, subtree) pair checks, with no holes. -/
-def AllOK : List (Box × Tree) → Prop
-  | [] => True
-  | (b, t) :: l => checkTree false b t = true ∧ AllOK l
+theorem certified_chunk (b : Box) (t : Tree) (h : checkTree b t = true) : Certified b :=
+  ⟨t, h⟩
+
+theorem certified_split (b : Box) (d : Nat)
+    (hl : Certified (b.split d).1) (hr : Certified (b.split d).2) : Certified b := by
+  obtain ⟨l, hl⟩ := hl
+  obtain ⟨r, hr⟩ := hr
+  exact ⟨.split d l r, by simp [checkTree, hl, hr]⟩
 
 end Cayley.Checker
 

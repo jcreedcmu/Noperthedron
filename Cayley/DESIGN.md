@@ -129,7 +129,7 @@ error bound applies.
 
 ## The certificate
 
-The floating-point search (`CONE=1` in [search/src/cone.rs](../search/src/cone.rs)) solves
+The floating-point search in [CayleySearch.lean](../CayleySearch.lean) solves
 for a separating direction on the whole box. The search is untrusted. The kernel still checks
 each proposed witness using the original integer polynomial tests.
 
@@ -171,8 +171,27 @@ changes across the box. On chart 0 at `ρ = 0` it cannot strictly beat both endp
 The search first splits each root four levels deep for parallelism. After that it prefers
 the split that certifies the most children immediately, breaking ties by scaled width.
 Face coordinates retain weight as `ρ` tends to zero because the divided gap depends on them.
-An orbit comparison that loses at the box centre cannot exclude the box, so the search
-skips building its polynomial.
+An orbit comparison that loses at the centre or a corner cannot exclude the box.
+For candidates that survive this filter we run the exact domain test. The search reuses
+successful leaf witnesses from the chosen split.
 
-The tree has 176,740 leaves (123,315 gap, 24,218 blended, 29,207 domain). It uses 2,064,928
-bytes of preorder tokens `S<d>`, `D<code>`, `G<s>:<w0>:<w1>`, `B<a>:<c>:<k>:<w0>:<w1>`.
+### Checking in bounded pieces
+
+[CayleyKernel/Prove.lean](../CayleyKernel/Prove.lean) hands each of 16 workers one
+piece of each root. Cyclic shifts distribute the difficult pieces across workers.
+Each worker searches one piece at a time, with a limit of 8,192 leaves and 50 more
+levels of subdivision. Exceeding either bound fails the build.
+
+In a reference run the largest piece had 4,949 leaves. The 15 trees together had
+176,779 leaves (123,400 gap, 24,167 blended, 29,212 domain). Floating-point choices
+can change the trees. Only acceptance by the exact checker matters for the proof.
+
+The worker submits a private theorem for each maximal subtree of at most 16 leaves. Its proof
+uses `certified_chunk b t (Eq.refl true)`, so the kernel has to reduce `checkTree b t`
+to `true`. Each declaration gets a fresh reduction cache. The theorem states just
+`Certified b`, meaning that *some* accepted tree exists for the box.
+
+Given certificates for the two halves, `certified_split` constructs one for the parent.
+It joins the two existential witnesses at a split node. The kernel only needs to compare
+the child boxes with the result of that split. The same lemma joins the 16 pieces of
+each root. The coverage proof can therefore reason about ordinary trees throughout.

@@ -10,7 +10,7 @@ by Jakob Steininger & Sergey Yurkevich (`[SY25]`) does not
 </p>
 
 The proof is written in Lean 4 and depends only on the three standard axioms `[propext, Classical.choice, Quot.sound]`.
-Typechecking it takes about 5 minutes on a 16-core machine (1.2 CPU-hours).
+The default build searches for certificates in Lean and checks them in the kernel.
 
 Unlike the proof from [SY25], this one uses Cayley coordinates (closely related to quaternions)
 to parametrize rotations.
@@ -41,9 +41,9 @@ theorem Cayley.Kernel.exists_not_rupert : ExistsNonRupertPolyhedron
 | `Noperthedron/` | `Noperthedron` | the statement, the exact vertices, and the reduction to rotation-only poses |
 | `Cayley/Checker/` | `CayleyChecker` (Mathlib-free) | the checker the kernel runs |
 | `Cayley/Soundness/` | `Cayley` | `Cayley.kernel_sound`: if the checker accepts a tree for each of the 15 root boxes, the Noperthedron is not Rupert |
-| `CayleyKernel/` | `CayleyKernel` (not a default target) | the elaboration-time loader, the generated chunk modules, and the main theorem |
-| `search/` | Rust | the floating-point search that produces the certificate tree |
-| `CayleyCert.lean` | executable `cayleyCert` | native check of a tree, and generation of the kernel chunks |
+| [CayleySearch.lean](CayleySearch.lean) | `CayleySearch` | native Lean search for integer witnesses |
+| `CayleyKernel/` | `CayleyKernel` | proof assembly, 16 parallel batches, and the main theorem |
+| `search/`, `CayleyCert.lean` | Rust, `cayleyCert` | optional standalone search and native check of exported trees |
 
 The checker, in `Cayley/Checker/`:
 
@@ -74,41 +74,44 @@ Its soundness proof, in `Cayley/Soundness/`:
 
 ## Building
 
-[Install Lean](https://lean-lang.org/install/manual/), clone this project, then build the
-statement, the checker and its soundness proof (no data needed):
+[Install Lean](https://lean-lang.org/install/manual/), clone this project, then run
 
-```
+```sh
 lake exe cache get
 lake build
 ```
 
-The certificate tree (176,740 leaves, 2.06 MB) is generated locally. The search intersects
-linear constraints on the separating direction as described in
-[the design notes](Cayley/DESIGN.md#the-certificate). To generate it (about 20 seconds
-on 16 cores) and cut it into kernel chunks, run
+This builds the proof through `Cayley.Kernel.exists_not_rupert`. Lake compiles the
+[search](CayleySearch.lean) to native code. During elaboration the search proposes
+a tree for one box at a time. The kernel checks each small subtree by reflexivity
+using exact integer arithmetic. See [the design notes](Cayley/DESIGN.md#the-certificate).
+The build needs no Rust toolchain, precomputed certificate, or generated Lean source.
+
+With the soundness proof and dependencies already built, a 16-core run took
+4 min 51 s to search and kernel-check all 15 roots. Peak memory sampled across
+the build processes was 4.43 GiB (proportional set size on Linux).
+
+The final module prints the axioms of the theorem.
 
 ```
-cd search && cargo build --release
-CONE=1 ./export_all.sh ../.cayley-data/tree
-cd ..
-lake build cayleyCert
-.lake/build/bin/cayleyCert check .cayley-data/tree/cover.txt     # optional native check, about 2 minutes
-.lake/build/bin/cayleyCert gen .cayley-data/tree/cover.txt .cayley-data/kernel CayleyKernel/Gen 16 311
+'Cayley.Kernel.exists_not_rupert' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
-The export is deterministic, so `cayleyCert gen` reproduces the committed `CayleyKernel/Gen` modules.
-Each generated module records a hash of its data file, so a different tree changes the
-modules and Lake rebuilds them.
-Then run the kernel check:
+### Build options
 
-```
-lake build CayleyKernel.Main
-```
+* `lake build Cayley` builds the general soundness theorem without running the case analysis.
+* `lake build CayleyKernel.Main` includes the case analysis. Lake caches each of the
+  16 batches separately.
+* On a machine with less memory, build the batches in smaller groups. For example,
+  these Bash commands run up to four case-analysis workers at once, then reuse
+  their results in the full build.
 
-The build ends by printing the axioms the main theorem depends on:
-
-```
-info: CayleyKernel/Main.lean:66:0: 'Cayley.Kernel.exists_not_rupert' depends on axioms: [propext, Classical.choice, Quot.sound]
+```bash
+lake build +CayleyKernel.Batch{0..3}
+lake build +CayleyKernel.Batch{4..7}
+lake build +CayleyKernel.Batch{8..11}
+lake build +CayleyKernel.Batch{12..15}
+lake build
 ```
 
 ## Blueprint

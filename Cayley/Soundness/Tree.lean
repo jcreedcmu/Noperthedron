@@ -7,8 +7,7 @@ public import Cayley.Soundness.Leaf.DomSound
 /-!
 # Soundness of the kernel tree walk
 
-`checkTree hok b t = true`, together with coverage of the holes of `t`, covers the box `b`: no point
-of `b` is a reduced Rupert pose.
+A checked tree excludes every reduced Rupert pose from its box.
 -/
 
 namespace Cayley
@@ -156,12 +155,9 @@ theorem split_big (b : Box) (hb : Inv b) (d : ℕ) (hd : 5 ≤ d) :
   rw [hh]
   simp [hc, hh']
 
-/-- An accepted tree covers its box provided any permitted holes are covered.
-The induction passes the box invariants down and combines coverage on the way up. -/
-theorem walk (hok : Bool) (tr : Tree) (b : Box) (hb : Inv b) (h : checkTree hok b tr = true)
-    (fill : hok = true → ∀ x ∈ holes b tr, Inv x → Covered x) : Covered b := by
+/-- Pass the box invariants down the tree and combine coverage on the way up. -/
+theorem walk (tr : Tree) (b : Box) (hb : Inv b) (h : checkTree b tr = true) : Covered b := by
   induction tr generalizing b with
-  | hole => exact fill h b (by simp [holes]) hb
   | dom code =>
     intro X hX hpt hbad
     obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
@@ -176,9 +172,8 @@ theorem walk (hok : Bool) (tr : Tree) (b : Box) (hb : Inv b) (h : checkTree hok 
     exact absurd hbad.2 (pBlendOK_sound b hb.chart hb.face hb.lenc hb.lenh hb.mag h ht hpt)
   | split d l r ihl ihr =>
     simp only [checkTree, Bool.and_eq_true] at h
-    simp only [holes, List.mem_append] at fill
-    have left := fun inv => ihl _ inv h.1 (fun ok x hx => fill ok x (.inl hx))
-    have right := fun inv => ihr _ inv h.2 (fun ok x hx => fill ok x (.inr hx))
+    have left := fun inv => ihl _ inv h.1
+    have right := fun inv => ihr _ inv h.2
     rcases Nat.lt_or_ge d 5 with hd | hd
     · obtain ⟨hl, hr⟩ := split_inv b hb d hd
       intro X hX
@@ -187,11 +182,6 @@ theorem walk (hok : Bool) (tr : Tree) (b : Box) (hb : Inv b) (h : checkTree hok 
       · simpa only [(split_snd b d).1, (split_snd b d).2] using right hr X hx
     · rw [(split_big b hb d hd).1] at left
       exact left hb
-
-/-- A hole-free checked box is covered. -/
-theorem covered_of_check (b : Box) (hb : Inv b) (tr : Tree) (h : checkTree false b tr = true) :
-    Covered b :=
-  walk false tr b hb h (by simp)
 
 end Cayley
 
