@@ -156,61 +156,42 @@ theorem split_big (b : Box) (hb : Inv b) (d : ℕ) (hd : 5 ≤ d) :
   rw [hh]
   simp [hc, hh']
 
-/-- A hole-free check has no holes. -/
-theorem holes_nil (b : Box) (tr : Tree) (h : checkTree false b tr = true) : holes b tr = [] := by
+/-- An accepted tree covers its box provided any permitted holes are covered.
+The induction passes the box invariants down and combines coverage on the way up. -/
+theorem walk (hok : Bool) (tr : Tree) (b : Box) (hb : Inv b) (h : checkTree hok b tr = true)
+    (fill : hok = true → ∀ x ∈ holes b tr, Inv x → Covered x) : Covered b := by
   induction tr generalizing b with
-  | split d l r ihl ihr =>
-    simp only [checkTree, Bool.and_eq_true] at h
-    simp only [holes, ihl _ h.1, ihr _ h.2, List.append_nil]
-  | hole => simp [checkTree] at h
-  | dom _ => rfl
-  | gap _ _ _ => rfl
-  | blend _ _ _ _ _ => rfl
-
-/-- **The tree walk.** A bad point of a checked box lies in one of its holes. -/
-theorem walk (hok : Bool) (tr : Tree) : ∀ b, Inv b → checkTree hok b tr = true →
-    ∀ X ∈ b.pts, PtOK b.chart b.face X → Bad b.chart b.face X →
-    ∃ hb ∈ holes b tr, Inv hb ∧ hb.chart = b.chart ∧ hb.face = b.face ∧ X ∈ hb.pts := by
-  induction tr with
-  | hole => intro b hb _ X hX _ _; exact ⟨b, by simp [holes], hb, rfl, rfl, hX⟩
+  | hole => exact fill h b (by simp [holes]) hb
   | dom code =>
-    intro b hb h X hX hpt hbad
+    intro X hX hpt hbad
     obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
     exact absurd hbad.1 (pDomOK_sound b hb.chart hb.face hb.hpos h ht hpt)
   | gap s w0 w1 =>
-    intro b hb h X hX hpt hbad
+    intro X hX hpt hbad
     obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
     exact absurd hbad.2 (pGapOK_sound b hb.chart hb.face hb.lenc hb.lenh hb.mag h ht hpt)
   | blend a c k w0 w1 =>
-    intro b hb h X hX hpt hbad
+    intro X hX hpt hbad
     obtain ⟨t, ht, rfl⟩ := b.exists_kpt hX
     exact absurd hbad.2 (pBlendOK_sound b hb.chart hb.face hb.lenc hb.lenh hb.mag h ht hpt)
   | split d l r ihl ihr =>
-    intro b hb h X hX hpt hbad
     simp only [checkTree, Bool.and_eq_true] at h
-    obtain ⟨c1, f1⟩ := split_fst b d
-    obtain ⟨c2, f2⟩ := split_snd b d
-    have hin : Inv (b.split d).1 ∧ Inv (b.split d).2 ∧
-        (X ∈ (b.split d).1.pts ∨ X ∈ (b.split d).2.pts) := by
-      rcases Nat.lt_or_ge d 5 with hd | hd
-      · exact ⟨(split_inv b hb d hd).1, (split_inv b hb d hd).2, split_cover b hb d hd hX⟩
-      · obtain ⟨e1, e2⟩ := split_big b hb d hd
-        rw [e1, e2]; exact ⟨hb, hb, Or.inl hX⟩
-    obtain ⟨i1, i2, hX1 | hX2⟩ := hin
-    · obtain ⟨x, hx, hi, hc, hf, hm⟩ := ihl _ i1 h.1 X hX1 (by rw [c1, f1]; exact hpt)
-        (by rw [c1, f1]; exact hbad)
-      exact ⟨x, by simp [holes, hx], hi, hc.trans c1, hf.trans f1, hm⟩
-    · obtain ⟨x, hx, hi, hc, hf, hm⟩ := ihr _ i2 h.2 X hX2 (by rw [c2, f2]; exact hpt)
-        (by rw [c2, f2]; exact hbad)
-      exact ⟨x, by simp [holes, hx], hi, hc.trans c2, hf.trans f2, hm⟩
+    simp only [holes, List.mem_append] at fill
+    have left := fun inv => ihl _ inv h.1 (fun ok x hx => fill ok x (.inl hx))
+    have right := fun inv => ihr _ inv h.2 (fun ok x hx => fill ok x (.inr hx))
+    rcases Nat.lt_or_ge d 5 with hd | hd
+    · obtain ⟨hl, hr⟩ := split_inv b hb d hd
+      intro X hX
+      rcases split_cover b hb d hd hX with hx | hx
+      · simpa only [(split_fst b d).1, (split_fst b d).2] using left hl X hx
+      · simpa only [(split_snd b d).1, (split_snd b d).2] using right hr X hx
+    · rw [(split_big b hb d hd).1] at left
+      exact left hb
 
 /-- A hole-free checked box is covered. -/
 theorem covered_of_check (b : Box) (hb : Inv b) (tr : Tree) (h : checkTree false b tr = true) :
-    Covered b := by
-  intro X hX hpt hbad
-  obtain ⟨x, hx, -⟩ := walk false tr b hb h X hX hpt hbad
-  rw [holes_nil b tr h] at hx
-  simp at hx
+    Covered b :=
+  walk false tr b hb h (by simp)
 
 end Cayley
 

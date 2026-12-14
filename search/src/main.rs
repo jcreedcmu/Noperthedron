@@ -1,4 +1,5 @@
 mod affine;
+mod cone;
 mod geom;
 mod poly;
 
@@ -190,11 +191,20 @@ fn domain_excluded(ctx: &Ctx, b: &Bx, bp: &BoxPolys) -> Option<u32> {
     let base = [chart(0), chart(4)];
     let delta = ctx.delta;
     let s4d = s[4].sub(&bp.dr.scale(delta));
+    // A strict win on the entire box must already win at its centre.
+    // Discard losing comparisons before constructing the tensor products.
+    let target = s[0].c[0].max(s4d.c[0]);
+    let q: M3 = std::array::from_fn(|i| std::array::from_fn(|j| bp.cnr[i][j].c[0]));
+    let beats = |bg: &M3, x: &M3, a: usize| {
+        let score = trace(&mm(&transpose(bg), x));
+        score > target + if a == 1 { delta * bp.dr.c[0] } else { 0. }
+    };
     // ε = 0: X = Q g, s_a(X) = tr(B_aᵀ Q g) = tr((B_a gᵀ)ᵀ Q)
     for k in 1..15 {
         let g = &ctx.group[k];
         for a in 0..2 {
             let bg = mm(&base[a], &transpose(g));
+            if !beats(&bg, &q, a) { continue; }
             let mut sx = tr_bt(&bg, &bp.cnr);
             if a == 1 {
                 sx = sx.sub(&bp.dr.scale(delta));
@@ -205,6 +215,8 @@ fn domain_excluded(ctx: &Ctx, b: &Bx, bp: &BoxPolys) -> Option<u32> {
         }
     }
     // ε = 1: X = H Q g, H = N_oᵀ Z N_o / D_o²; s_a(X) = tr(B_aᵀ H Q g) = Σ (H Q)[i][j] (B_a gᵀ)[i][j]
+    let o = outer(b.c(0), b.c(1));
+    let hq = mm(&transpose(&o), &mm(&chart(3), &mm(&o, &q)));
     let z = [-1.0, -1.0, 1.0];
     let mut hm: Vec<Vec<P>> = vec![vec![P::zero(2, DXH); 3]; 3];
     for a in 0..3 {
@@ -228,6 +240,7 @@ fn domain_excluded(ctx: &Ctx, b: &Bx, bp: &BoxPolys) -> Option<u32> {
         let g = &ctx.group[k];
         for a in 0..2 {
             let bg = mm(&base[a], &transpose(g));
+            if !beats(&bg, &hq, a) { continue; }
             // Σ_{i,j} bg[i][j] Σ_m H[i][m] Q[m][j]
             let mut bb = B::zero(nx, ny);
             for i in 0..3 {
@@ -800,6 +813,24 @@ fn solve_rec(ctx: &Ctx, b: Bx, depth: usize, max_depth: usize, st: &mut Stats, f
         st.domain += 1;
         st.vol_dom += volume(&b);
         out.push_str(&format!("D{} ", code));
+        return;
+    }
+    if std::env::var_os("CONE").is_some() {
+        if let Some(w) = cone::witness(ctx, &b, &bp) {
+            st.cert += 1;
+            st.vol_cert += volume(&b);
+            out.push_str(&w);
+        } else if depth >= max_depth {
+            st.fail += 1;
+            fails.push(b);
+            out.push_str("F ");
+        } else {
+            let d = cone::split_axis(ctx, &b);
+            let (l, r) = b.split(d);
+            out.push_str(&format!("S{d} "));
+            solve_rec(ctx, l, depth + 1, max_depth, st, fails, out);
+            solve_rec(ctx, r, depth + 1, max_depth, st, fails, out);
+        }
         return;
     }
     if std::env::var("OPTW").is_ok() {

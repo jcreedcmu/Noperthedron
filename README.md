@@ -82,16 +82,18 @@ lake exe cache get
 lake build
 ```
 
-The certificate tree (212,601 leaves, 3.2 MB) is not committed. To generate it (about
-15 minutes on 16 cores) and cut it into kernel chunks:
+The certificate tree (176,740 leaves, 2.06 MB) is generated locally. The search intersects
+linear constraints on the separating direction as described in
+[the design notes](Cayley/DESIGN.md#the-certificate). To generate it (about 20 seconds
+on 16 cores) and cut it into kernel chunks, run
 
 ```
 cd search && cargo build --release
-LOOK=1 NL=5 QS=12 WIDE=1 NS=12 AMAX=0.12 NA=6 BERN=1 BLEND=6 ./export_all.sh ../.cayley-data/tree
+CONE=1 ./export_all.sh ../.cayley-data/tree
 cd ..
 lake build cayleyCert
 .lake/build/bin/cayleyCert check .cayley-data/tree/cover.txt     # optional native check, about 2 minutes
-.lake/build/bin/cayleyCert gen .cayley-data/tree/cover.txt .cayley-data/kernel CayleyKernel/Gen 16 360
+.lake/build/bin/cayleyCert gen .cayley-data/tree/cover.txt .cayley-data/kernel CayleyKernel/Gen 16 311
 ```
 
 The export is deterministic, so `cayleyCert gen` reproduces the committed `CayleyKernel/Gen` modules.

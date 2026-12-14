@@ -213,6 +213,6 @@ end
           if bad ≤ 5 then IO.println s!"check: reject in root {r}"
       let t1 ← IO.monoMsNow
       IO.println s!"check: {tasks.size} tasks, {bad} rejected, max K {mk}, {t1 - t0} ms"
-      return 0
+      return if bad == 0 then 0 else 1
   IO.println "usage: cayleyCert (check FILE | gen FILE OUTDATA OUTLEAN maxLeaves chunksPerModule)"
   return 1

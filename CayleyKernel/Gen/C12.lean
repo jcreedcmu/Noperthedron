@@ -5,9 +5,9 @@ public meta import CayleyKernel.Load
 
 @[expose] public section
 
-/-! GENERATED (`cayleyCert gen`): kernel-checked chunks 4320–4679.
+/-! GENERATED (`cayleyCert gen`): kernel-checked chunks 3732–4042.
 The data file is not a build input, so its hash is recorded here to make Lake rebuild this
-module when the data changes: 9356570444173759151. -/
+module when the data changes: 2711873431905865689. -/
 
 set_option Elab.async false
 

@@ -19,51 +19,6 @@ open Cayley.Pack
 open Cayley.Checker Noperthedron Real
 open scoped Matrix
 
-theorem face_ax0 (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R)
-    (hmax : ∀ i, |r i| ≤ |r 0|) (hpos : 0 < |r 0|) :
-    ∃ face < 6, ∃ ρ s0 s1 : ℝ, 0 ≤ ρ ∧ ρ ≤ R ∧ |s0| ≤ 1 ∧ |s1| ≤ 1 ∧
-      ρ • faceR face s0 s1 = r := by
-  have hq : ∀ i, |r i / abs (r 0)| ≤ 1 := fun i => by
-    rw [abs_div, abs_abs, div_le_one hpos]; exact hmax i
-  have hra : r 0 ≠ 0 := abs_pos.mp hpos
-  rcases le_or_gt 0 (r 0) with hs | hs
-  · refine ⟨0, by norm_num, |r 0|, r 1 / |r 0|, r 2 / |r 0|, hpos.le, hR 0, hq 1, hq 2, ?_⟩
-    rw [abs_of_nonneg hs]
-    ext i; fin_cases i <;> simp [faceR] <;> field_simp
-  · refine ⟨1, by norm_num, |r 0|, r 1 / |r 0|, r 2 / |r 0|, hpos.le, hR 0, hq 1, hq 2, ?_⟩
-    rw [abs_of_neg hs]
-    ext i; fin_cases i <;> simp [faceR] <;> field_simp
-
-theorem face_ax1 (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R)
-    (hmax : ∀ i, |r i| ≤ |r 1|) (hpos : 0 < |r 1|) :
-    ∃ face < 6, ∃ ρ s0 s1 : ℝ, 0 ≤ ρ ∧ ρ ≤ R ∧ |s0| ≤ 1 ∧ |s1| ≤ 1 ∧
-      ρ • faceR face s0 s1 = r := by
-  have hq : ∀ i, |r i / abs (r 1)| ≤ 1 := fun i => by
-    rw [abs_div, abs_abs, div_le_one hpos]; exact hmax i
-  have hra : r 1 ≠ 0 := abs_pos.mp hpos
-  rcases le_or_gt 0 (r 1) with hs | hs
-  · refine ⟨2, by norm_num, |r 1|, r 2 / |r 1|, r 0 / |r 1|, hpos.le, hR 1, hq 2, hq 0, ?_⟩
-    rw [abs_of_nonneg hs]
-    ext i; fin_cases i <;> simp [faceR] <;> field_simp
-  · refine ⟨3, by norm_num, |r 1|, r 2 / |r 1|, r 0 / |r 1|, hpos.le, hR 1, hq 2, hq 0, ?_⟩
-    rw [abs_of_neg hs]
-    ext i; fin_cases i <;> simp [faceR] <;> field_simp
-
-theorem face_ax2 (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R)
-    (hmax : ∀ i, |r i| ≤ |r 2|) (hpos : 0 < |r 2|) :
-    ∃ face < 6, ∃ ρ s0 s1 : ℝ, 0 ≤ ρ ∧ ρ ≤ R ∧ |s0| ≤ 1 ∧ |s1| ≤ 1 ∧
-      ρ • faceR face s0 s1 = r := by
-  have hq : ∀ i, |r i / abs (r 2)| ≤ 1 := fun i => by
-    rw [abs_div, abs_abs, div_le_one hpos]; exact hmax i
-  have hra : r 2 ≠ 0 := abs_pos.mp hpos
-  rcases le_or_gt 0 (r 2) with hs | hs
-  · refine ⟨4, by norm_num, |r 2|, r 0 / |r 2|, r 1 / |r 2|, hpos.le, hR 2, hq 0, hq 1, ?_⟩
-    rw [abs_of_nonneg hs]
-    ext i; fin_cases i <;> simp [faceR] <;> field_simp
-  · refine ⟨5, by norm_num, |r 2|, r 0 / |r 2|, r 1 / |r 2|, hpos.le, hR 2, hq 0, hq 1, ?_⟩
-    rw [abs_of_neg hs]
-    ext i; fin_cases i <;> simp [faceR] <;> field_simp
-
 /-- Every vector with `|rᵢ| ≤ R` is `ρ c` for `c` on a face of the unit cube. -/
 theorem exists_face (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R) :
     ∃ face < 6, ∃ ρ s0 s1 : ℝ, 0 ≤ ρ ∧ ρ ≤ R ∧ |s0| ≤ 1 ∧ |s1| ≤ 1 ∧
@@ -80,10 +35,28 @@ theorem exists_face (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R) :
     funext i
     have : |r i| = 0 := le_antisymm (le_trans (hmax i) hle) (abs_nonneg _)
     simpa using this
-  fin_cases a
-  · exact face_ax0 r R hR hmax hpos
-  · exact face_ax1 r R hR hmax hpos
-  · exact face_ax2 r R hR hmax hpos
+  -- Normalize once. The two free coordinates follow the maximal one cyclically.
+  let c (i : Fin 3) := r i / |r a|
+  have hc (i) : |c i| ≤ 1 := by
+    unfold c
+    rw [abs_div, abs_abs, div_le_one hpos]
+    exact hmax i
+  have hsign : c a = 1 ∨ c a = -1 := by
+    have h : |c a| = 1 := by
+      unfold c
+      rw [abs_div, abs_abs, div_self hpos.ne']
+    exact eq_or_eq_neg_of_abs_eq h
+  suffices ∃ f < 6, faceR f (c (a + 1)) (c (a + 2)) = c by
+    obtain ⟨f, hf, he⟩ := this
+    refine ⟨f, hf, |r a|, _, _, hpos.le, hR a, hc (a + 1), hc (a + 2), ?_⟩
+    rw [he]
+    funext i
+    exact mul_div_cancel₀ (r i) hpos.ne'
+  rcases hsign with hs | hs
+  · refine ⟨2 * a.val, by omega, ?_⟩
+    fin_cases a <;> funext i <;> fin_cases i <;> first | rfl | exact hs.symm
+  · refine ⟨2 * a.val + 1, by omega, ?_⟩
+    fin_cases a <;> funext i <;> fin_cases i <;> first | rfl | exact hs.symm
 
 /-! ## The root boxes -/
 
@@ -94,20 +67,23 @@ theorem rootBox_chart (i : ℕ) :
 
 /-- The points of root box `i`: `u ∈ [0,1]`, `v ∈ [0,1/2]`, two coordinates in `[-1,1]`, and
 the last in `[-1,1]`, `[0,1]` or `[0,2]`. -/
-theorem rootBox_mem (i : ℕ) (hi : i < 15) (X : Fin 5 → ℝ) (hu0 : 0 ≤ X 0) (hu1 : X 0 ≤ 1)
+theorem rootBox_mem (i : ℕ) (X : Fin 5 → ℝ) (hu0 : 0 ≤ X 0) (hu1 : X 0 ≤ 1)
     (hv0 : 0 ≤ X 1) (hv1 : X 1 ≤ 1 / 2) (h2 : |X 2| ≤ 1) (h3 : |X 3| ≤ 1)
     (h4 : if i < 3 then |X 4| ≤ 1 else 0 ≤ X 4 ∧ X 4 ≤ (if i < 9 then 1 else 2)) :
     X ∈ (rootBox i).pts := by
   rw [abs_le] at h2 h3
   intro k
   rw [abs_le]
-  interval_cases i <;> simp only [Nat.reduceLT, ↓reduceIte, abs_le] at h4 <;> fin_cases k <;>
-    simp [rootBox] <;> constructor <;> linarith
+  -- The 15 roots have only three distinct sets of coordinate bounds.
+  unfold rootBox
+  split_ifs at * <;> (try rw [abs_le] at h4) <;> fin_cases k <;>
+    simp <;> constructor <;> linarith
 
 theorem rootBox_inv (i : ℕ) (hi : i < 15) : Inv (rootBox i) := by
-  interval_cases i <;>
-    exact ⟨by decide, by decide, rfl, rfl, fun k => by fin_cases k <;> decide,
-      fun k => by fin_cases k <;> decide⟩
+  unfold rootBox
+  split_ifs <;>
+    refine ⟨?_, ?_, rfl, rfl, ?_, ?_⟩
+  all_goals first | (dsimp only; omega) | (intro k; fin_cases k <;> dsimp only <;> decide)
 
 /-! ## Coverage -/
 
@@ -123,39 +99,35 @@ theorem cover {u v : ℝ} {j : ℕ} {r : Fin 3 → ℝ} (hred : Reduced u v j r)
   by_cases hj04 : j = 0 ∨ j = 4
   · obtain ⟨f, hf, ρ, s0, s1, hρ0, hρR, hs0, hs1, hr⟩ := exists_face r _ hrb
     have hkb : kblow j = true := by rcases hj04 with rfl | rfl <;> rfl
-    -- root `3 + f` (chart 0) or `9 + f` (chart 4)
-    obtain ⟨i, hi, hi3, hi9⟩ : ∃ i < 15, ¬ i < 3 ∧ (i < 9 ↔ j = 0) ∧
-        (if i < 9 then i - 3 else i - 9) = f ∧ (if i < 9 then 0 else 4) = j := by
-      rcases hj04 with rfl | rfl
-      · exact ⟨3 + f, by omega, by omega, by omega, by split_ifs <;> omega, by split_ifs <;> omega⟩
-      · exact ⟨9 + f, by omega, by omega, by omega, by split_ifs <;> omega, by split_ifs <;> omega⟩
-    obtain ⟨hi9, hface, hchart⟩ := hi9
-    obtain ⟨hc, hfc⟩ := rootBox_chart i
-    simp only [hi3, ↓reduceIte, hface, hchart] at hc hfc
-    have hρ : ρ ≤ (if i < 9 then 1 else 2) := by
-      rcases hj04 with rfl | rfl
-      · simpa [hi9] using hρR
-      · simpa [hi9] using hρR
-    refine ⟨i, hi, ![u, v, s0, s1, ρ], rootBox_mem i hi _ hu0 hu1 hv0 hv hs0 hs1 ?_, hc, rfl, rfl,
-      ?_, ?_⟩
-    · simpa [hi3] using ⟨hρ0, hρ⟩
-    · simpa [hfc, hkb, rOf] using hr
-    · rw [hc, hfc]
-      refine ⟨by simpa using hred.disk, fun k => ?_, fun _ => ?_⟩
-      · have : rOf (kblow j) f ![u, v, s0, s1, ρ] = r := by simpa [hkb, rOf] using hr
-        rw [this]; exact (hrb k).trans (by split_ifs <;> norm_num)
-      · exact ⟨hρ0, hρ.trans (by split_ifs <;> norm_num), hs0, hs1⟩
+    let i := (if j = 4 then 9 else 3) + f
+    have hi3 : ¬ i < 3 := by unfold i; split <;> omega
+    have hi9 : i < 9 ↔ j ≠ 4 := by unfold i; split <;> omega
+    have hc : (rootBox i).chart = j := by
+      rw [(rootBox_chart i).1, ite_eq_right hi3]
+      split <;> omega
+    have hf' : (rootBox i).face = f := by
+      rw [(rootBox_chart i).2, ite_eq_right hi3]
+      unfold i
+      split_ifs <;> omega
+    have hr' : rOf (kblow j) (rootBox i).face ![u, v, s0, s1, ρ] = r := by
+      simpa [hf', hkb, rOf] using hr
+    refine ⟨i, by unfold i; split <;> omega, ![u, v, s0, s1, ρ],
+      rootBox_mem i _ hu0 hu1 hv0 hv hs0 hs1 ?_, hc, rfl, rfl, hr', ?_⟩
+    · simpa [hi3, hi9, ite_not] using And.intro hρ0 hρR
+    · rw [hc]
+      refine ⟨hred.disk, fun k => ?_, fun _ => ⟨hρ0, hρR.trans ?_, hs0, hs1⟩⟩
+      · rw [hr']; exact (hrb k).trans (by split <;> norm_num)
+      · split <;> norm_num
   · push Not at hj04
     have hi : j - 1 < 3 := by omega
     have hkb : kblow j = false := by simp [kblow, hj04.1, hj04.2]
     have hr1 : ∀ k, |r k| ≤ 1 := fun k => by have := hrb k; simpa [hj04.2] using this
-    obtain ⟨hc, hfc⟩ := rootBox_chart (j - 1)
-    simp only [hi, ↓reduceIte] at hc hfc
-    have hjc : (rootBox (j - 1)).chart = j := by rw [hc]; omega
+    have hjc : (rootBox (j - 1)).chart = j := by
+      rw [(rootBox_chart _).1, ite_eq_left hi]; omega
     have hrr : rOf (kblow j) (rootBox (j - 1)).face ![u, v, r 0, r 1, r 2] = r := by
       rw [hkb]; funext k; fin_cases k <;> simp [rOf]
     refine ⟨j - 1, by omega, ![u, v, r 0, r 1, r 2],
-      rootBox_mem _ (by omega) _ hu0 hu1 hv0 hv (hr1 0) (hr1 1) (by simpa [hi] using hr1 2), hjc,
+      rootBox_mem _ _ hu0 hu1 hv0 hv (hr1 0) (hr1 1) (by simpa [hi] using hr1 2), hjc,
       rfl, rfl, hrr, ?_⟩
     rw [hjc]
     refine ⟨by simpa using hred.disk, fun k => ?_, fun h => by simp [hkb] at h⟩
@@ -178,13 +150,11 @@ theorem AllOK_mem {P : List (Box × Tree)} (h : AllOK P) :
 theorem root_covered (b : Box) (hb : Inv b) (S : Tree) (P : List (Box × Tree))
     (hs : checkTree true b S = true) (hh : holes b S = P.map Prod.fst) (ha : AllOK P) :
     Covered b := by
-  intro X hX hpt hbad
-  obtain ⟨x, hx, hix, hc, hf, hm⟩ := walk true S b hb hs X hX hpt hbad
+  apply walk true S b hb hs
+  intro _ x hx hix
   rw [hh, List.mem_map] at hx
   obtain ⟨p, hp, rfl⟩ := hx
-  apply covered_of_check p.1 hix p.2 (AllOK_mem ha p hp) X hm
-  · rw [hc, hf]; exact hpt
-  · rw [hc, hf]; exact hbad
+  exact covered_of_check p.1 hix p.2 (AllOK_mem ha p hp)
 
 /-- The certificate facts for one root box. -/
 def RootOK (i : ℕ) : Prop :=

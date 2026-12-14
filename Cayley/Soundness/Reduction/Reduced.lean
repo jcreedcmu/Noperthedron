@@ -2,7 +2,6 @@ module
 
 public import Cayley.Soundness.Reduction.Pose
 public import Cayley.Soundness.Tables.Trig
-public import Mathlib.Analysis.SpecialFunctions.Complex.Arg
 
 @[expose] public section
 
@@ -46,53 +45,49 @@ theorem step_azimuth (a b : ℝ) :
     ∃ k : ℕ, 0 ≤ a * cos (k * θ₁) + b * sin (k * θ₁) ∧
       0 ≤ -a * sin (k * θ₁) + b * cos (k * θ₁) ∧
       -a * sin (k * θ₁) + b * cos (k * θ₁) ≤ 57 / 128 * (a * cos (k * θ₁) + b * sin (k * θ₁)) := by
-  set z : ℂ := ⟨a, b⟩
-  set ρ := ‖z‖
-  set θ := Complex.arg z
-  have ha : a = ρ * cos θ := by
-    exact (Complex.norm_mul_cos_arg z).symm
-  have hb : b = ρ * sin θ := by
-    exact (Complex.norm_mul_sin_arg z).symm
-  have hρ : 0 ≤ ρ := norm_nonneg _
-  have hθ1 : 0 < θ₁ := by unfold θ₁; positivity
-  -- an angle in [0, 2π) congruent to θ
-  obtain ⟨θ0, hθ0, hθ0', hc, hs⟩ : ∃ θ0 : ℝ, 0 ≤ θ0 ∧ θ0 < 2 * π ∧
-      cos θ0 = cos θ ∧ sin θ0 = sin θ := by
-    by_cases hneg : θ < 0
-    · refine ⟨θ + 2 * π, by linarith [Complex.neg_pi_lt_arg z], by linarith, ?_, ?_⟩
-      · exact cos_add_two_pi θ
-      · exact sin_add_two_pi θ
-    · exact ⟨θ, by linarith, by linarith [Complex.arg_le_pi z, pi_pos], rfl, rfl⟩
-  set k := ⌊θ0 / θ₁⌋₊
-  have hk1 : (k : ℝ) * θ₁ ≤ θ0 := by
-    have := Nat.floor_le (div_nonneg hθ0 hθ1.le)
-    rwa [le_div_iff₀ hθ1] at this
-  have hk2 : θ0 < (k + 1) * θ₁ := by
-    have := Nat.lt_floor_add_one (θ0 / θ₁)
-    rwa [div_lt_iff₀ hθ1] at this
-  set φ := θ0 - k * θ₁
-  have hφ0 : 0 ≤ φ := by simp only [φ]; linarith
-  have hφ1 : φ ≤ θ₁ := by simp only [φ]; linarith
-  have hθ1π : θ₁ < π / 2 := by unfold θ₁; linarith [pi_pos]
-  have hcosφ : 0 ≤ cos φ := cos_nonneg_of_mem_Icc ⟨by linarith, by linarith⟩
-  have hsinφ : 0 ≤ sin φ := sin_nonneg_of_nonneg_of_le_pi hφ0 (by linarith)
-  have hA : a * cos (k * θ₁) + b * sin (k * θ₁) = ρ * cos φ := by
-    rw [ha, hb, ← hc, ← hs, show φ = θ0 - k * θ₁ from rfl, cos_sub]; ring
-  have hB : -a * sin (k * θ₁) + b * cos (k * θ₁) = ρ * sin φ := by
-    rw [ha, hb, ← hc, ← hs, show φ = θ0 - k * θ₁ from rfl, sin_sub]; ring
-  refine ⟨k, ?_, ?_, ?_⟩
-  · rw [hA]; positivity
-  · rw [hB]; positivity
-  · rw [hA, hB]
-    -- sin φ cos θ₁ ≤ cos φ sin θ₁ since sin(φ - θ₁) ≤ 0
-    have hsub : sin (φ - θ₁) ≤ 0 :=
-      sin_nonpos_of_nonpos_of_neg_pi_le (by linarith) (by linarith)
-    rw [sin_sub] at hsub
-    have hw := sin_θ₁_le_wedge
-    have hcp := cos_θ₁_pos
-    have : sin φ * cos θ₁ ≤ 57 / 128 * cos φ * cos θ₁ := by nlinarith
-    have : sin φ ≤ 57 / 128 * cos φ := le_of_mul_le_mul_right (by linarith) hcp
-    nlinarith
+  -- Choose the adjacent pair of rays with greatest total projection.
+  -- The comparisons with its two neighbours put the view between the rays.
+  let x (k : ℕ) := a * cos (k * θ₁) + b * sin (k * θ₁)
+  let y (k : ℕ) := -a * sin (k * θ₁) + b * cos (k * θ₁)
+  have periodic (k : ℕ) : x (k % 15) = x k := by
+    have h := congrArg (fun M : Matrix (Fin 3) (Fin 3) ℝ => a * M 0 0 + b * M 1 0) (gR_mod k)
+    rw [gR_eq, gR_eq] at h
+    exact h
+  obtain ⟨i, -, hmax⟩ := Finset.exists_max_image Finset.univ
+    (fun i : Fin 15 => x i + x (i.val + 1)) Finset.univ_nonempty
+  have best (n : ℕ) : x n + x (n + 1) ≤ x i + x (i.val + 1) := by
+    have h := hmax ⟨n % 15, by omega⟩ (Finset.mem_univ _)
+    change x (n % 15) + x (n % 15 + 1) ≤ _ at h
+    rwa [periodic, ← periodic (n % 15 + 1), Nat.mod_add_mod, periodic] at h
+  have diff (k : ℕ) : x (k + 2) - x k = 2 * sin θ₁ * y (k + 1) := by
+    unfold x y
+    rw [show ((k + 2 : ℕ) : ℝ) * θ₁ = (↑(k + 1 : ℕ) * θ₁) + θ₁ by push_cast; ring,
+        show (k : ℝ) * θ₁ = (↑(k + 1 : ℕ) * θ₁) - θ₁ by push_cast; ring,
+        cos_add, sin_add, cos_sub, sin_sub]
+    ring
+  have hs : 0 < sin θ₁ := by linarith [sin_θ₁_bounds.1]
+  have hc := cos_θ₁_pos
+  let k := i.val + 15
+  have hk : x k + x (k + 1) = x i + x (i.val + 1) := by
+    unfold k
+    rw [← periodic (i.val + 15), Nat.add_mod_right, periodic,
+      show i.val + 15 + 1 = i.val + 1 + 15 by omega, ← periodic (i.val + 1 + 15),
+      Nat.add_mod_right, periodic]
+  have hy : 0 ≤ y k := by
+    apply nonneg_of_mul_nonneg_right _ (show 0 < 2 * sin θ₁ by positivity)
+    rw [← diff (i.val + 14)]
+    linarith only [best (i.val + 14), hk]
+  have hnext : y k * cos θ₁ ≤ x k * sin θ₁ := by
+    have h : y (k + 1) ≤ 0 := by
+      apply nonpos_of_mul_nonpos_right _ (show 0 < 2 * sin θ₁ by positivity)
+      rw [← diff]
+      linarith only [best (k + 1), hk]
+    simp only [y, Nat.cast_add, Nat.cast_one, add_mul, one_mul, sin_add, cos_add] at h
+    unfold x y
+    linarith only [h]
+  have hx : 0 ≤ x k := nonneg_of_mul_nonneg_left ((mul_nonneg hy hc.le).trans hnext) hs
+  exact ⟨k, hx, hy, le_of_mul_le_mul_right
+    (hnext.trans (by linarith only [mul_le_mul_of_nonneg_left sin_θ₁_le_wedge hx])) hc⟩
 
 theorem outerRot_row2 (u v : ℝ) :
     outerRot u v 2 0 = 2 * u / (1 + u ^ 2 + v ^ 2) ∧

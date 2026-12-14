@@ -44,7 +44,12 @@ Write `Sh(R) = proj(R P)`.
 Take a Rupert pose (offset 0).
 
 **Step A: outer view.** Let `n = n(R_o)`. Use move 2 with `Rx(π)` to get `n_z ≥ 0`. Use move 3
-on the outer rotation to put the azimuth in `[0, 2π/15]`. Then `n = n(s(u,v))` for unique
+on the outer rotation to put the azimuth in `[0, 2π/15]`. To see this directly, let `(x_k,y_k)`
+be the horizontal components of the view of `R_o g_k`. Maximize `x_k + x_{k+1}` over the 15
+adjacent pairs. Comparing with the preceding and following pairs gives `x_{k+1} ≥ x_{k−1}`
+and `x_k ≥ x_{k+2}`. Since `x_{k+1} − x_{k−1} = 2 sin(2π/15) y_k`, we have `y_k ≥ 0 ≥ y_{k+1}`.
+These are the two wedge inequalities, and they hold at the pole too.
+Then the new view is `n(s(u,v))` for unique
 `(u, v)` with
 
     u ≥ 0,  0 ≤ v ≤ m·u,  u² + v² ≤ 1      (m ≥ tan(2π/15) rational; using a larger m is sound)
@@ -124,17 +129,50 @@ error bound applies.
 
 ## The certificate
 
-The floating-point search (`search/`) tries 12 inner vertices × 13 directions per box,
-chooses each split by look-ahead (the direction whose halves can both be certified), and uses
-the Bernstein bound. Each root box is first split 4 levels deep into 16 pieces that are
-searched in parallel (a deeper forced split wastes leaves).
+The floating-point search (`CONE=1` in [search/src/cone.rs](../search/src/cone.rs)) solves
+for a separating direction on the whole box. The search is untrusted. The kernel still checks
+each proposed witness using the original integer polynomial tests.
 
-Where no vertex certifies a box, the search also tries a *blended* inner point
-`((8 − k)·v_a + k·v_c)/8` on the segment between two vertices. The point is in the solid, so
-it must also project inside the outer shadow; and if it lies beyond every outer vertex in some
-direction, then so does `v_a` or `v_c`. A blended point typically works where the best vertex
-changes across the box. It has no paired vertex, so near the identity in charts 0 and 4 only
-ordinary gap leaves apply. Blended leaves remove 8% of the leaves.
+### Finding directions
 
-The result has 212,601 leaves (160,956 gap, 16,597 blended, 35,048 domain), 3.2 MB of
-preorder tokens `S<d>`, `D<code>`, `G<s>:<w0>:<w1>`, `B<a>:<c>:<k>:<w0>:<w1>`.
+Fix an inner point `S`. The two groups of variables in the gap polynomial are disjoint.
+Write `A_i` for the 9 quadratic Bernstein controls of the first two rows of the outer
+numerator and `B_j, d_j` for the 27 controls of the relative rotation numerator (including
+the chart base) and denominator. The gap against outer vertex `T` has controls
+
+    wᵀ A_i (B_j S − d_j T).
+
+When all `d_j` are positive, set `q_j = B_j S / d_j`. For each `i`, all comparisons reduce to
+
+    min_j wᵀ A_i q_j > max_T wᵀ A_i T.
+
+This takes two scans of lengths 27 and 90. The minimizing and maximizing indices give a
+linear inequality in `w`. Fix one component of `w` to ±1 using a separating edge normal at
+the centre of the box, and let the other range over `[-2,2]`. If an endpoint fails, the
+violated inequality cuts off an interval. Once both endpoints pass, linearity proves every
+intermediate direction works for this control. After all nine controls, choose a rational
+in the surviving interval with small denominator and clear denominators. The checker accepts
+components up to 1024. The search can miss a witness and subdivide further.
+
+At a paired contact with `ρ ∈ [0,h]`, the first nine inner controls equal the paired vertex.
+We require it to beat every other outer vertex, and the remaining controls to beat it.
+Indeed, for any fixed controls of the other variables, the paired gap is `ρ L(ρ)` with
+`L` linear. Its three radial Bernstein controls are `0, h L(0)/2, h L(h)`. The last two
+therefore test exactly the endpoint signs of the divided gap.
+
+### Choosing points and splitting
+
+At the centre of the box the search ranks projected inner vertices by how far they lie
+beyond a supporting edge of the outer hull. Antipodes give equivalent tests with opposite
+directions. If no vertex works, the search tries points `((8 − k) v_a + k v_c)/8` between
+a promising vertex and a nearby projected vertex. A blend can work when the best vertex
+changes across the box. On chart 0 at `ρ = 0` it cannot strictly beat both endpoints.
+
+The search first splits each root four levels deep for parallelism. After that it prefers
+the split that certifies the most children immediately, breaking ties by scaled width.
+Face coordinates retain weight as `ρ` tends to zero because the divided gap depends on them.
+An orbit comparison that loses at the box centre cannot exclude the box, so the search
+skips building its polynomial.
+
+The tree has 176,740 leaves (123,315 gap, 24,218 blended, 29,207 domain). It uses 2,064,928
+bytes of preorder tokens `S<d>`, `D<code>`, `G<s>:<w0>:<w1>`, `B<a>:<c>:<k>:<w0>:<w1>`.

@@ -2,16 +2,16 @@ module
 
 public import CayleyKernel.Load
 public meta import CayleyKernel.Load
+public import CayleyKernel.Gen.C56
+public import CayleyKernel.Gen.C57
+public import CayleyKernel.Gen.C58
+public import CayleyKernel.Gen.C59
 public import CayleyKernel.Gen.C60
 public import CayleyKernel.Gen.C61
-public import CayleyKernel.Gen.C62
-public import CayleyKernel.Gen.C63
-public import CayleyKernel.Gen.C64
-public import CayleyKernel.Gen.C65
 
 @[expose] public section
 
-/-! GENERATED (`cayleyCert gen`): root box 12. Skeleton data hash: 16133396365821574082. -/
+/-! GENERATED (`cayleyCert gen`): root box 12. Skeleton data hash: 6585225598265949379. -/
 
 set_option Elab.async false
 

@@ -7,7 +7,7 @@ public import CayleyKernel.Gen.C1
 
 @[expose] public section
 
-/-! GENERATED (`cayleyCert gen`): root box 2. Skeleton data hash: 9549491398402681487. -/
+/-! GENERATED (`cayleyCert gen`): root box 2. Skeleton data hash: 239887463310705797. -/
 
 set_option Elab.async false
 

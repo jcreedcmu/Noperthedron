@@ -98,10 +98,19 @@ $(s(u, v), R_i)$ with
 \begin{proof}
 \leanok
 Let $n$ be the view (third row) of $R_o$. Applying $R_x(\pi)$ on the left if necessary
-(Lemma~\ref{lem:move_left}) makes $n_z \ge 0$. Replacing $R_o$ by $R_o g_k$ for a
-suitable $k$ (Lemma~\ref{lem:move_sym}) rotates the azimuth of $n$ into
-$[0, 2\pi/15]$, a wedge in which $n_y \le \frac{57}{128} n_x$ because
-$\tan(2\pi/15) \le 57/128$ (Lemma~\ref{lem:sin_wedge}). A view with $n_z \ge 0$ in this
+(Lemma~\ref{lem:move_left}) makes $n_z \ge 0$.
+Let $(x_k,y_k)$ be the first two coordinates of the view of $R_o g_k$, and
+write $\theta=2\pi/15$. Choose $k$ maximizing $x_k+x_{k+1}$ among the 15
+adjacent pairs of symmetry rays. Comparing with the previous pair gives
+$x_{k+1}\ge x_{k-1}$, and comparing with the next gives $x_k\ge x_{k+2}$.
+Since $x_{k+1}-x_{k-1}=2\sin(\theta)\,y_k$, we have $y_k\ge0$ and
+$y_{k+1}\le0$. Thus
+\[
+  0\le y_k\cos\theta\le x_k\sin\theta.
+\]
+This gives $x_k\ge0$ and $y_k\le\tfrac{57}{128}x_k$
+(Lemma~\ref{lem:sin_wedge}), including at the pole.
+By Lemma~\ref{lem:move_sym} we may replace $R_o$ by $R_o g_k$. A view with $n_z \ge 0$ in this
 wedge is the view of $s(u, v)$ for $(u, v)$ in the stated set
 (Lemma~\ref{lem:outer_view}), so $R_o$ can be replaced by $s(u, v)$
 (Lemma~\ref{lem:outer_unique}).
