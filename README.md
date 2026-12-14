@@ -74,8 +74,9 @@ import CayleyKernel.Main
 
 ### Size of the case analysis
 
-In a reference run, the 15 certificate trees had **176,779 leaves** in total.
-Counts can vary slightly with floating-point choices during the search.
+The current Lean search produces 15 certificate trees with **176,779 leaves** in total.
+Each worker searches its piece independently, so the order in which workers
+finish does not affect the trees.
 
 | Node type | Count | Role |
 | --- | ---: | --- |
