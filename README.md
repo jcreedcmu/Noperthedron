@@ -10,7 +10,6 @@ by Jakob Steininger & Sergey Yurkevich (`[SY25]`) does not
 </p>
 
 The proof is written in Lean 4 and depends only on the three standard axioms `[propext, Classical.choice, Quot.sound]`.
-The default build searches for certificates in Lean and checks them in the kernel.
 
 Unlike the proof from [SY25], this one uses Cayley coordinates (closely related to quaternions)
 to parametrize rotations.
