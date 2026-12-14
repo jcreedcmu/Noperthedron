@@ -78,9 +78,50 @@ jobs:
           set -e
           lake exe mk_all --lib Noperthedron --check
 
+      # doc-gen4 marks each module's documentation as built with the content hash of the
+      # `doc-gen4` executable, which docgen-action builds from source on every run. The
+      # executable links C objects (sqlite, md4c, Unicode tables) compiled with the runner's
+      # system `cc`, so its bytes depend on the runner image. GitHub serves `ubuntu-24.04` from
+      # both AWS and Azure, and a cache saved on one cloud is rejected on the other: every
+      # Mathlib module is documented again (about 35 minutes). So the cache below is keyed on
+      # the host and its C toolchain, and replaces the cache inside docgen-action, whose key
+      # is the manifest alone.
+      - name: Fingerprint the runner's C toolchain
+        id: toolchain
+        if: github.event_name == 'push'
+        run: |
+          {
+            cat /sys/class/dmi/id/sys_vendor
+            cc --version
+            cc -dumpmachine
+            as --version | head -n 1
+            dpkg-query -W 'gcc*' 'cpp*' 'libgcc*' 'binutils*' 'libc6*' 'linux-libc-dev*'
+          } > "$RUNNER_TEMP/toolchain.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/toolchain.txt"
+          echo "hash=$(sha256sum "$RUNNER_TEMP/toolchain.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # The documentation database, its markers, and the pages of the dependencies. The
+      # project's own pages are left out, as in docgen-action, so that the site holds no
+      # pages of modules that no longer exist; they are written again from the database on
+      # every run.
+      - name: Cache the documentation of the dependencies
+        if: github.event_name == 'push'
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            docbuild/.lake/build/api-docs.db
+            docbuild/.lake/build/doc-manifest.json
+            docbuild/.lake/build/doc-data
+            docbuild/.lake/build/doc/*
+            !docbuild/.lake/build/doc/Noperthedron*
+            !docbuild/.lake/build/doc/Cayley*
+          key: Docs-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}-${{ steps.toolchain.outputs.hash }}
+
       - name: Compile blueprint and documentation
         uses: leanprover-community/docgen-action@dacc1acc2a3f532cc577266979ba9c36c7593f7c # 2026-10-05
         with:
+          # Replaced by the cache step above.
+          use-github-cache: false
           blueprint: true
           homepage: home_page
           # `home_page/Gemfile.lock` pins Jekyll 3.9, which predates the action's default Ruby 3.4.
