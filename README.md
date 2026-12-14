@@ -9,10 +9,16 @@ by Jakob Steininger & Sergey Yurkevich (`[SY25]`) does not
 <img src="./home_page/assets/noperthedron.png" width="200" alt="noperthedron">
 </p>
 
-The Lean 4 proof uses only the three standard axioms
-`[propext, Classical.choice, Quot.sound]`. A [full build](#build-performance)
-finds and kernel-checks the certificates for all 15 regions in about two
-minutes on a 16-core machine.
+The proof is written in Lean 4 and depends only on the three standard axioms `[propext, Classical.choice, Quot.sound]`.
+
+Unlike the proof from [SY25], this one uses Cayley coordinates (closely related to quaternions)
+to parametrize rotations.
+Doing so sidesteps the need for much of [SY25]'s more intricate trigonometry and vector calculus.
+Poses near the aligned configurations are handled via an "exact
+blow-up" instead of the Local Theorem of [SY25].
+
+An earlier proof that follows [SY25] closely is preserved at the tag
+[`lean-v4.35.0`](https://github.com/jcreedcmu/Noperthedron/tree/lean-v4.35.0).
 
 ## Statement
 
