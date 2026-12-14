@@ -72,6 +72,19 @@ import CayleyKernel.Main
 `Cayley/Soundness/Reduction/CayleyMatrix.lean` is ported from
 [NopertTriakisTetrahedron](https://github.com/dwrensha/NopertTriakisTetrahedron) (Apache-2.0).
 
+### Size of the case analysis
+
+In a reference run, the 15 certificate trees had **176,779 leaves** in total.
+Counts can vary slightly with floating-point choices during the search.
+
+| Node type | Count | Role |
+| --- | ---: | --- |
+| Split (`split`) | 176,764 | Bisect a box along one coordinate. |
+| Gap leaf (`gap`) | 123,400 | Separate an inner vertex from the interior of the outer shadow. |
+| Blended gap leaf (`blend`) | 24,167 | Use a point on a segment between two inner vertices instead. |
+| Domain leaf (`dom`) | 29,212 | Exclude a box outside the reduced domain. |
+| **All nodes** | **353,543** | |
+
 ## Building
 
 [Install Lean](https://lean-lang.org/install/manual/), clone this project, then run
