@@ -79,16 +79,19 @@ theorem axial_sq (k : ℕ) : (axial k).sq = 1 := by
 theorem axial_rep (k : ℕ) : Represents (axial k) (gR (2*k)) := by
   refine ⟨by rw [axial_sq]; norm_num, ?_⟩
   rw [axial_sq,one_smul,gR_eq, Nat.cast_mul,Nat.cast_ofNat,mul_assoc]
-  have h := cos_sq_add_sin_sq (k * θ₁)
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [numerator,axial,Rz_mat,cos_two_mul,sin_two_mul] <;> nlinarith
+    simp [numerator,axial,Rz_mat,cos_two_mul',sin_two_mul,← sq,cos_sq_add_sin_sq,
+      mul_assoc,mul_comm (sin (k*θ₁)) (cos (k*θ₁))]
 
 theorem ray_rep (e : Bool) (u v : ℝ) :
     Represents (ray e (view u v)) (if e then turn (view u v) else 1) := by
   have h : 0 < view u v ⬝ᵥ view u v := by
-    simp [view,dotProduct,Fin.sum_univ_three]
-    nlinarith [sq_nonneg (u - 1/2),sq_nonneg (57/128*u*v)]
+    simp only [dotProduct,Fin.sum_univ_three,← sq]
+    by_cases hu : u = 0
+    · simp [view,hu]
+    · change 0 < u^2 + _ + _
+      positivity
   cases e
   · constructor
     · norm_num [ray,Q4.sq,Q4.dot]

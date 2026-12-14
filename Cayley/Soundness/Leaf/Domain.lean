@@ -14,7 +14,6 @@ namespace Cayley.Projective
 open Cayley.Checker Matrix
 open scoped Matrix
 noncomputable section
-set_option maxHeartbeats 800000
 
 theorem real_prod (x y : Q4 ℤ) :
     asReal (x.prod y) = (asReal x).prod (asReal y) := by simp [asReal,Q4.prod]

@@ -13,7 +13,6 @@ With nonnegative real weights, it proves the diagonal inequality everywhere.
 -/
 namespace Cayley.Polar
 open Checker
-set_option maxHeartbeats 1000000
 
 variable {R : Type} [CommRing R]
 

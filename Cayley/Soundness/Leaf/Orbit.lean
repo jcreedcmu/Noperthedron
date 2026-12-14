@@ -28,8 +28,8 @@ theorem dot_bound (x y : H) : |x.dot y| ≤ ‖vec4 x‖ * ‖vec4 y‖ := by
   have he : (x.prod z).w = x.dot y := by simp [z,Q4.prod,Q4.dot]
   rw [← hz,← prod_sq,← he]
   generalize x.prod z = v
-  unfold Q4.sq Q4.dot
-  nlinarith [sq_nonneg v.x,sq_nonneg v.y,sq_nonneg v.z]
+  simp only [Q4.sq,Q4.dot,← sq,add_assoc]
+  exact le_add_of_nonneg_right (by positivity)
 
 theorem norm_base (j : Bool) : ‖vec4 (base j)‖ ≤ 10^10 := by
   apply (sq_le_sq₀ (norm_nonneg _) (by positivity)).mp
@@ -43,10 +43,10 @@ theorem norm_delta (k : ℕ) (hk : k < 15) : ‖vec4 (delta k)‖ ≤ 2^10 := by
   have hc := cos_tab_err k hk
   have hs := sin_tab_err k hk
   rw [show 2 * π * k / 15 = k * θ₁ by unfold θ₁; ring,abs_le] at hc hs
-  have aux (x : ℝ) (h : -512 ≤ x ∧ x ≤ 512) : x^2 ≤ 512^2 := by
-    nlinarith [mul_nonneg (sub_nonneg.mpr h.2) (show 0 ≤ 512+x by linarith)]
-  have h1 := aux ((cosM k : ℝ) - 2^80*cos (k*θ₁)) (by constructor <;> linarith)
-  have h2 := aux ((sinM k : ℝ) - 2^80*sin (k*θ₁)) (by constructor <;> linarith)
+  have h1 : ((cosM k : ℝ) - 2^80*cos (k*θ₁))^2 ≤ 512^2 := by
+    apply sq_le_sq' <;> linarith only [hc]
+  have h2 : ((sinM k : ℝ) - 2^80*sin (k*θ₁))^2 ≤ 512^2 := by
+    apply sq_le_sq' <;> linarith only [hs]
   apply (sq_le_sq₀ (norm_nonneg _) (by positivity)).mp
   rw [norm4]
   simp only [delta,Q4.sq,Q4.dot]

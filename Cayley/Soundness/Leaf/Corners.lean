@@ -16,7 +16,7 @@ namespace Cayley.Projective
 open Matrix Real Noperthedron
 open scoped Matrix
 noncomputable section
-set_option maxHeartbeats 800000
+
 section
 variable {V : Type} [NormedAddCommGroup V] [NormedSpace ℝ V]
 

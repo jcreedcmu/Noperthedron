@@ -15,7 +15,6 @@ namespace Cayley.Projective
 open Matrix Real Noperthedron
 open scoped Matrix
 noncomputable section
-set_option maxHeartbeats 800000
 
 def score (j : Bool) (Q : M) := (base j).sq * (1 + trace ((chartB (idx j))ᵀ * Q))
 def best (Q : M) := max (score false Q) (score true Q)
@@ -144,16 +143,31 @@ theorem Wins.bounds {j r n} (hw : Wins j r n) :
       ((base j).sq^2) (by
         intro k
         have h := hw false k a
-        simp only [comp,ray,Bool.false_eq_true,↓reduceIte,axial,Q4.prod,Q4.sq,Q4.dot] at *
+        simp only [comp,ray,Bool.false_eq_true,↓reduceIte,axial,Q4.prod,Q4.sq,Q4.dot] at h ⊢
         convert h using 1 <;> ring)
-  have h1 := bound j
-  have h2 := bound (!j)
-  clear bound hw
+  -- In the winning plane the two components are proportional to 1 and -r_z.
+  have hz : (r 2)^2 ≤ (11/50 : ℝ)^2 := by
+    apply le_of_add_le_add_left (a := (1 : ℝ))
+    apply le_of_mul_le_mul_right _ (pow_pos (base_rep j).1 2)
+    refine le_trans (le_of_eq ?_) (bound j)
+    simp only [pose,liftR,Q4.prod,Q4.dot,Q4.sq]
+    ring
+  -- The complementary plane controls the squared length of (r_x, r_y).
+  have hxy : (r 0)^2 + (r 1)^2 ≤ (radius j)^2 := by
+    apply le_of_mul_le_mul_right _ (mul_pos (base_rep j).1 (base_rep (!j)).1)
+    refine le_trans (le_of_eq ?_) ((bound (!j)).trans ?_)
+    · cases j <;> simp only [pose,liftR,base,asReal,Q4.base,Q4.prod,Q4.sq,Q4.dot,
+        Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,Int.cast_zero] <;> ring
+    · cases j <;> norm_num [radius,base,asReal,Q4.base,Q4.sq,Q4.dot]
+  have hr : 0 ≤ radius j := by cases j <;> norm_num [radius]
   intro i
-  cases j <;>
-    norm_num [pose,base,asReal,Q4.base,Q4.dot,Q4.sq,Q4.prod,liftR] at h1 h2 <;>
-    fin_cases i <;> simp [stretch,radius,abs_le,-abs_mul] <;>
-    constructor <;> nlinarith [sq_nonneg (r 0),sq_nonneg (r 1)]
+  apply abs_le_of_sq_le_sq _ hr
+  fin_cases i
+  · exact (le_add_of_nonneg_right (sq_nonneg _)).trans hxy
+  · exact (le_add_of_nonneg_left (sq_nonneg _)).trans hxy
+  · change (2 * r 2)^2 ≤ (radius j)^2
+    rw [mul_pow]
+    exact (mul_le_mul_of_nonneg_left hz (sq_nonneg 2)).trans (by cases j <;> norm_num [radius])
 
 def Cover : Prop :=
   ∀ u ∈ Set.Icc (0 : ℝ) 1, ∀ v ∈ Set.Icc (0 : ℝ) 1, ∀ j : Bool, ∀ r : V,

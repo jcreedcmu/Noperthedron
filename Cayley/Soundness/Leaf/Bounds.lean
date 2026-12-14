@@ -8,7 +8,6 @@ public import Cayley.Soundness.Leaf.Support
 namespace Cayley.Polar
 open Checker
 noncomputable section
-set_option maxHeartbeats 1000000
 
 def weights (t : ℝ) := ((1-t)/2,(1+t)/2)
 
@@ -110,7 +109,6 @@ theorem svec_eq : svec S = (2 : ℝ)^80 • sR S := by
   simp only [sR, Pi.smul_apply, smul_eq_mul]
   field_simp
 
-set_option maxHeartbeats 1200000 in
 theorem form_real (hb : Inv b) (pair : Bool) (r : V) (ρ : ℝ) :
     let p := Polar.atPose r ρ
     let D := cayleyDenom (r 0) (r 1) (r 2)
