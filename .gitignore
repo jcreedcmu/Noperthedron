@@ -4,6 +4,9 @@ __pycache__/
 
 .cayley-data/
 
+# Build artifacts from older checkouts of the standalone search.
+/search/target/
+
 blueprint/print
 blueprint/web
 blueprint/src/web.paux

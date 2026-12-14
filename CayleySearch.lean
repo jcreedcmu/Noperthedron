@@ -176,7 +176,7 @@ def eps : Float := 1e-10
 
 /-- At an endpoint t, find a violated inequality and its slope. With
 w = a + t b, compare min_j w·Q_j S to max_T w·T by two independent scans. -/
-def constraint (q : Array V) (pair : Nat) (w b : V) : Float × Float := Id.run do
+def constraint (verts q : Array V) (pair : Nat) (w b : V) : Float × Float := Id.run do
   let mut best := -1e20
   let mut p := verts[0]!
   for i in [:verts.size] do
@@ -206,7 +206,7 @@ def constraint (q : Array V) (pair : Nat) (w b : V) : Float × Float := Id.run d
 
 /-- Each constraint is linear in t. A failed endpoint cuts off an interval,
 and once both endpoints pass, so does everything in between. -/
-def direction (net : Net) (s normal : V) (pair : Nat) : Option (Int × Int) := Id.run do
+def direction (verts : Array V) (net : Net) (s normal : V) (pair : Nat) : Option (Int × Int) := Id.run do
   let flip := normal.y.abs > normal.x.abs
   let sign : Float := if (if flip then normal.y else normal.x) < 0 then -1 else 1
   let q := net.points.map (·.apply s)
@@ -218,7 +218,7 @@ def direction (net : Net) (s normal : V) (pair : Nat) : Option (Int × Int) := I
     for left in [true, false] do
       repeat
         let t := if left then lo else hi
-        let (gap, slope) := constraint q pair (a.add (b.scale t)) b
+        let (gap, slope) := constraint verts q pair (a.add (b.scale t)) b
         if gap > eps then break
         if (if left then slope <= 0 else slope >= 0) then return none
         let cut := t + (2*eps - gap) / slope
@@ -263,7 +263,7 @@ def edges (o : M) : Array V := Id.run do
   return out
 
 def score (lines : Array V) (p : V) : Float × V := Id.run do
-  let mut gap := 0.0
+  let mut gap := -1e20
   let mut normal := default
   for w in lines do
     let g := w.x*p.x+w.y*p.y-w.z
@@ -271,6 +271,30 @@ def score (lines : Array V) (p : V) : Float × V := Id.run do
       gap := g
       normal := w
   return (gap, normal)
+
+/-- Signed maximum edge violation at one pose, the corresponding inner vertex
+and the number of outer hull edges. Normalize the outer numerator to report
+distances in the original coordinates. This is a floating-point diagnostic. -/
+public def probe (root : Nat) (x : Array Float) : Except String (Float × Nat × Nat) := do
+  if root >= 15 || x.size != 5 then throw "expected root 0–14 and five coordinates"
+  let b := rootBox root
+  let bounds := axes b
+  for i in [:5] do
+    let a := bounds[i]!
+    if !x[i]!.isFinite || x[i]! < a.c - a.h || x[i]! > a.c + a.h then
+      throw s!"coordinate {i} outside [{a.c - a.h}, {a.c + a.h}]"
+  let a := x.map fun v => Axis.mk v 0
+  let u := x[0]!
+  let v := x[1]!
+  let o := (outer a 3 3).scale (1 / (1 + u*u + v*v))
+  let (q, d) := relative b a 3 3 3
+  let lines := edges o
+  let rot := o.mul (q.scale (1/d))
+  let mut best := (-1e20, 0)
+  for i in [:verts.size] do
+    let (g, _) := score lines (rot.apply verts[i]!)
+    if g > best.1 then best := (g, i)
+  return (best.1, best.2, lines.size)
 
 /-- Try vertices outside the shadow at the centre, then short blends
 starting from the six most promising vertices. Antipodes are equivalent. -/
@@ -289,7 +313,7 @@ def witness (b : Box) (a : Array Axis) (o q : M) (d : Float) : Option Tree := do
   let contact := a[4]!.c == a[4]!.h
   for (_, i, w) in pool do
     let pair := if contact then (pairOf b.chart i).getD verts.size else verts.size
-    if let some (x, y) := direction net verts[i]! w pair then return .gap i x y
+    if let some (x, y) := direction verts net verts[i]! w pair then return .gap i x y
   -- At the identity a blend cannot strictly beat both endpoints.
   guard (!(contact && b.chart == 0))
   for l in [:min 6 pool.size] do
@@ -304,7 +328,7 @@ def witness (b : Box) (a : Array Axis) (o q : M) (d : Float) : Option Tree := do
         let (g, w) := score lines ⟨proj[i]!.x-dx*t, proj[i]!.y-dy*t, 0⟩
         if g <= 0 then break
         let s := (verts[i]!.scale (1-t)).add (verts[j]!.scale t)
-        if let some (x, y) := direction net s w verts.size then return .blend i j k x y
+        if let some (x, y) := direction verts net s w verts.size then return .blend i j k x y
   none
 
 def leaf (b : Box) : Option Tree := Id.run do
@@ -358,6 +382,18 @@ def solve (b : Box) (depth budget : Nat) (known : Option Tree) : Except String (
     let (l, k) ← solve x n budget s.l
     let (r, k) ← solve y n k s.r
     return (.split s.axis l r, k)
+
+/-- Four preliminary bisections give 16 independent jobs per root.
+The kernel proof and text exporter both use this order, lower half first. -/
+public def pieceAxes (r : Nat) : List Nat :=
+  if r < 3 then [2, 3, 4, 0] else if r < 9 then [2, 3, 0, 2] else [2, 3, 2, 3]
+
+public def pieceBox (r i : Nat) : Box := Id.run do
+  let mut b := rootBox r
+  for d in pieceAxes r, bit in [8, 4, 2, 1] do
+    let (x, y) := b.split d
+    b := if i &&& bit == 0 then x else y
+  return b
 
 /-- Search one sixteenth of one root box. -/
 public def search (b : Box) : Except String Tree :=

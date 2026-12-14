@@ -195,3 +195,20 @@ Given certificates for the two halves, `certified_split` constructs one for the 
 It joins the two existential witnesses at a split node. The kernel only needs to compare
 the child boxes with the result of that split. The same lemma joins the 16 pieces of
 each root. The coverage proof can therefore reason about ordinary trees throughout.
+
+### Text format
+
+[`cayleyCert export`](../CayleyCert.lean) writes 15 trees in `rootBox` order,
+separated by whitespace. The first three roots are charts 1–3, followed by
+faces 0–5 of chart 0 and then faces 0–5 of chart 4. Each tree is a preorder
+sequence of whitespace-separated tokens.
+
+| Token | Meaning |
+| --- | --- |
+| `S<d>` | Bisect coordinate `d` (0–4), then read the lower and upper subtrees in that order. |
+| `D<code>` | Exclude the box by the indicated domain inequality. |
+| `G<s>:<x>:<y>` | Use inner vertex `s` and integer direction `(x,y)`. |
+| `B<a>:<c>:<k>:<x>:<y>` | Use the blend `((8-k) v_a + k v_c)/8` and direction `(x,y)`. |
+
+Vertex indices follow [the checker's table](Checker/Data.lean). The root and
+the path of splits determine each box, so no coordinates appear in the file.

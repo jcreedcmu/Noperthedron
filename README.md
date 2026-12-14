@@ -99,6 +99,10 @@ The final module prints the axioms of the theorem.
 
 ### Build options
 
+CI builds the general soundness proof and runs the search and kernel checker
+on one small root box. Run `lake build` locally to check all 15 roots and the
+final theorem.
+
 * `lake build Cayley` builds the general soundness theorem without running the case analysis.
 * `lake build CayleyKernel.Main` includes the case analysis. Lake caches each of the
   16 batches separately.
@@ -114,11 +118,25 @@ lake build +CayleyKernel.Batch{12..15}
 lake build
 ```
 
-### Optional Rust search
+### Exporting a certificate
 
-The [Rust search](search/) is a standalone tool for experimenting with certificates.
-[`cayleyCert`](CayleyCert.lean) can check its exported trees natively.
-Neither tool is required for the Lean proof.
+To get a text file for the `noperthedron-video` visualizer, run
+
+```sh
+lake exe cayleyCert export .cayley-data/cayley_cover.txt
+lake exe cayleyCert check .cayley-data/cayley_cover.txt
+```
+
+The first command runs the same Lean search as the proof and writes all 15 trees
+in [preorder](Cayley/DESIGN.md#text-format). The second runs the integer checker
+natively. The kernel proof is independent of the file. The visualizer reads
+`cayley_cover.txt` from its project root.
+
+For search statistics without writing a file, run `lake exe cayleyCert search`.
+Append a root index (0–14) to search a single root. To inspect one pose, run
+`lake exe cayleyCert probe 5 0.25 0.1 -0.1 0.3 0.15`. The five numbers after
+the root index are coordinates in that [root box](Cayley/Checker/Tree.lean).
+The reported edge violation is a floating-point estimate.
 
 ## Blueprint
 

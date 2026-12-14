@@ -52,10 +52,26 @@ jobs:
           ! (find Noperthedron Cayley CayleyKernel -type f -name "*.lean" \
                -exec grep -Hn '^#exit$' {} + )
 
-      - name: Build the project
+      # Aim for a normal run under 20 minutes on one CPU. Restrict the
+      # library in this checkout so the build, checkdecls (which
+      # imports every library root), and API docs all use the same small target.
+      # The regular lakefile still checks all 15 roots with `lake build`.
+      - name: Select one root for the CI kernel check
+        run: |
+          grep -Fx 'roots = ["CayleyKernel.Main"]' lakefile.toml
+          grep -Fx 'globs = ["CayleyKernel.+"]' lakefile.toml
+          sed -i -e 's/^roots = \["CayleyKernel.Main"\]$/roots = ["CayleyKernel.Prove", "CayleyKernelTest"]/' \
+                 -e '/^globs = \["CayleyKernel.+"]$/d' lakefile.toml
+
+      - name: Build the soundness proof and sample the case analysis
         uses: leanprover/lean-action@c544e89643240c6b398f14a431bcdc6309e36b3e # v1.4.0
         with:
           use-github-cache: false
+
+      - name: Test the Lean certificate tools
+        run: |
+          lake build cayleyCert
+          lake env lean CayleyCertTest.lean
 
       - name: "lake exe mk_all --check"
         run: |

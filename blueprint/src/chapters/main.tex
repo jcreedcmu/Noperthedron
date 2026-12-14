@@ -127,7 +127,6 @@ tree for this box rules out such a point.
 
 \begin{theorem}
 \label{thm:main}
-\lean{Cayley.Kernel.noperthedron_not_rupert, Cayley.Kernel.exists_not_rupert}
 \leanok
 \uses{thm:kernel_sound, lem:certified_split, lemma:nopert_interior, def:exists_non_rupert}
 The Noperthedron is not Rupert. Hence there is a convex polyhedron with
@@ -137,4 +136,6 @@ nonempty interior that is not Rupert.
 \leanok
 Apply Theorem~\ref{thm:kernel_sound} to the 15 certificates assembled using
 Lemma~\ref{lem:certified_split}, then use Lemma~\ref{lemma:nopert_interior}.
+The final Lean proofs are in
+\href{https://github.com/jcreedcmu/Noperthedron/blob/main/CayleyKernel/Main.lean}{\texttt{CayleyKernel/Main.lean}}.
 \end{proof}

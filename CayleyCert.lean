@@ -1,112 +1,187 @@
-import Cayley.Checker.Tree
+module
+
+import CayleySearch
+import Lean.Data.Json.Parser
 
 /-!
-Optional native check of a certificate from the standalone Rust search.
-The kernel proof searches in Lean and does not read these files.
-
-    cayleyCert check FILE     -- run the checker natively on the 15 trees
-
-FILE holds the 15 trees in preorder tokens `S<d>`, `D<code>`, `G<s>:<w0>:<w1>`,
-`B<a>:<c>:<k>:<w0>:<w1>`.
+Standalone search, text export for noperthedron-video, and native validation.
+The kernel proof runs the same search without reading or writing these files.
 -/
 
-open Cayley
+open Cayley Cayley.Checker
 
-/-! ## Parsing -/
+namespace CayleyCert
 
-/-- Read an integer (optionally negative) starting at byte `i`; returns value and end. -/
-def readInt (s : ByteArray) (i : Nat) : Int × Nat := Id.run do
-  let mut j := i
-  let mut neg := false
-  if h : j < s.size then
-    if s[j] = 45 then
-      neg := true
-      j := j + 1
-  let mut v : Nat := 0
-  for _ in [0:40] do
-    if h : j < s.size then
-      let c := s[j]
-      if 48 ≤ c && c ≤ 57 then
-        v := v * 10 + (c.toNat - 48)
-        j := j + 1
-  return (if neg then -(v : Int) else v, j)
+/-! ## Text format
 
-/-- Parse one tree in preorder from position `i` (skipping one separator after each token). -/
-def parseTree (s : ByteArray) : Nat → Nat → Option (Checker.Tree × Nat)
-  | 0, _ => none
-  | fuel + 1, i =>
-    if h : i < s.size then
-      let c := s[i]
-      if c = 83 then -- 'S'
-        let (d, j) := readInt s (i + 1)
-        if 0 ≤ d ∧ d < 5 then
-          match parseTree s fuel (j + 1) with
-          | none => none
-          | some (l, k) =>
-            match parseTree s fuel k with
-            | none => none
-            | some (r, m) => some (.split d.toNat l r, m)
-        else none
-      else if c = 68 then -- 'D'
-        let (code, j) := readInt s (i + 1)
-        some (.dom code.toNat, j + 1)
-      else if c = 71 then -- 'G'
-        let (sv, j) := readInt s (i + 1)
-        let (w0, k) := readInt s (j + 1)
-        let (w1, m) := readInt s (k + 1)
-        some (.gap sv.toNat w0 w1, m + 1)
-      else if c = 66 then -- 'B'
-        let (a, j) := readInt s (i + 1)
-        let (c', k) := readInt s (j + 1)
-        let (kk, m) := readInt s (k + 1)
-        let (w0, n) := readInt s (m + 1)
-        let (w1, o) := readInt s (n + 1)
-        some (.blend a.toNat c'.toNat kk.toNat w0 w1, o + 1)
-      else none
-    else none
+15 trees in rootBox order. Each split is followed by the lower subtree and
+then the upper subtree. Only the split axes and leaf witnesses are stored. -/
 
-/-- Parse the 15 trees. -/
-def parseAll (s : ByteArray) : Option (Array Checker.Tree) := Id.run do
-  let mut i := 0
-  let mut out : Array Checker.Tree := #[]
-  for _ in [0:15] do
-    match parseTree s 200 i with
-    | none => return none
-    | some (t, j) =>
-      out := out.push t
-      i := j
-  if i < s.size then return none
-  return some out
+def encode (out : String) : Tree → String
+  | .split d l r => encode (encode (out ++ s!"S{d} ") l) r
+  | .dom c => out ++ s!"D{c} "
+  | .gap i x y => out ++ s!"G{i}:{x}:{y} "
+  | .blend i j k x y => out ++ s!"B{i}:{j}:{k}:{x}:{y} "
 
-/-- Kernel-walk pairs at depth `d` (for parallel native validation). -/
-def kFrontier : Nat → Checker.Box → Checker.Tree → List (Checker.Box × Checker.Tree)
-  | d + 1, b, .split dim l r => kFrontier d (b.split dim).1 l ++ kFrontier d (b.split dim).2 r
+section
+open Std.Internal.Parsec Std.Internal.Parsec.String
+
+private def signed : Parser Int := do
+  if (← peek?) == some '-' then
+    skip
+    return -(← digits : Nat)
+  return (← digits)
+
+private def separator : Parser Unit := do
+  if let some c ← peek? then
+    unless c.isWhitespace do fail "expected whitespace between tree tokens"
+    ws
+
+def parseTree : Nat → Parser Tree
+  | 0 => fail "tree too deep"
+  | n+1 => do
+    let t ← match ← any with
+      | 'S' => do
+        let d ← digits
+        if d >= 5 then fail "invalid split axis"
+        separator
+        return Tree.split d (← parseTree n) (← parseTree n)
+      | 'D' => pure (Tree.dom (← digits))
+      | 'G' => pure (Tree.gap (← digits) (← skipChar ':' *> signed) (← skipChar ':' *> signed))
+      | 'B' => pure (Tree.blend (← digits) (← skipChar ':' *> digits) (← skipChar ':' *> digits)
+          (← skipChar ':' *> signed) (← skipChar ':' *> signed))
+      | c => fail s!"unknown tree token '{c}'"
+    separator
+    return t
+
+def parseAll (s : String) : Except String (Array Tree) := Parser.run (do
+  ws
+  let mut roots := #[]
+  for _ in [:15] do
+    roots := roots.push (← parseTree 200)
+  eof
+  return roots) s
+
+end
+
+/-! ## Statistics and search -/
+
+structure Stats where
+  gap : Nat := 0
+  blend : Nat := 0
+  dom : Nat := 0
+  depth : Nat := 0
+  maxK : Nat := 0
+deriving Inhabited
+
+instance : Add Stats where
+  add a b := ⟨a.gap + b.gap, a.blend + b.blend, a.dom + b.dom,
+    max a.depth b.depth, max a.maxK b.maxK⟩
+
+instance : ToString Stats where
+  toString s := s!"{s.gap + s.blend + s.dom} leaves ({s.gap} gap, {s.blend} blend, {s.dom} domain), " ++
+    s!"depth {s.depth}, max K {s.maxK}"
+
+def stats (b : Box) (depth : Nat) : Tree → Stats
+  | .split d l r =>
+    let (x, y) := b.split d
+    stats x (depth+1) l + stats y (depth+1) r
+  | .gap .. => { gap := 1, depth, maxK := b.K }
+  | .blend .. => { blend := 1, depth, maxK := b.K }
+  | .dom .. => { dom := 1, depth, maxK := b.K }
+
+/-- Keep only the statistics and optional text after each bounded search. -/
+def searchPiece (r i : Nat) (write : Bool) : Except String (Stats × String) := do
+  let b := Search.pieceBox r i
+  let t ← Search.search b
+  return (stats b (Search.pieceAxes r).length t, if write then encode "" t else "")
+
+/-- Restore the initial splits in geometric order, independently of task order. -/
+def assemble (r i : Nat) (jobs : Array (Task (Except String (Stats × String))))
+    (write : Bool) : List Nat → IO (Stats × String)
+  | [] => do
+    match jobs[i]!.get with
+    | .ok p => return p
+    | .error e => throw <| IO.userError s!"root {r}, piece {i}: {e}"
+  | d :: ds => do
+    let (sl, l) ← assemble r (2*i) jobs write ds
+    let (sr, h) ← assemble r (2*i+1) jobs write ds
+    return (sl + sr, if write then s!"S{d} " ++ l ++ h else "")
+
+def search (roots : List Nat) (path : Option System.FilePath) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let work := roots.map fun r =>
+    (Array.range 16).map fun i => Task.spawn fun _ => searchPiece r i path.isSome
+  let mut total : Stats := {}
+  let mut out := ""
+  for r in roots, jobs in work do
+    let (s, text) ← assemble r 0 jobs path.isSome (Search.pieceAxes r)
+    IO.println s!"root {r}: {s}"
+    total := total + s
+    out := out ++ text
+  if let some file := path then
+    if let some dir := file.parent then IO.FS.createDirAll dir
+    IO.FS.writeFile file out
+    IO.println s!"wrote {out.utf8ByteSize} bytes to {file}"
+  IO.println s!"total: {total}, {(← IO.monoMsNow) - t0} ms"
+
+/-! ## Native checking -/
+
+def frontier : Nat → Box → Tree → List (Box × Tree)
+  | d+1, b, .split dim l r =>
+    let (x, y) := b.split dim
+    frontier d x l ++ frontier d y r
   | _, b, t => [(b, t)]
 
-def maxK (b : Checker.Box) : Checker.Tree → Nat
-  | .split d l r => max (maxK (b.split d).1 l) (maxK (b.split d).2 r)
-  | _ => b.K
+def check (path : System.FilePath) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let ts ← IO.ofExcept <| parseAll (← IO.FS.readFile path)
+  let mut tasks := #[]
+  let mut total : Stats := {}
+  for t in ts, r in [:ts.size] do
+    let b := rootBox r
+    total := total + stats b 0 t
+    for (x, p) in frontier 10 b t do
+      tasks := tasks.push (r, x, Task.spawn fun _ => checkTree x p)
+  for (r, b, job) in tasks do
+    unless job.get do
+      throw <| IO.userError s!"rejected in root {r} at K={b.K}, c={b.c}, h={b.h}"
+  IO.println s!"accepted: {total}, {(← IO.monoMsNow) - t0} ms"
 
-def main (args : List String) : IO UInt32 := do
-  if let ["check", path] := args then
-    let data ← IO.FS.readFile path
-    match parseAll data.toUTF8 with
-    | none => return 1
-    | some ts =>
-      let t0 ← IO.monoMsNow
-      let mut tasks := #[]
-      let mut mk := 0
-      for kt in ts, r in [:ts.size] do
-        mk := max mk (maxK (Checker.rootBox r) kt)
-        for (b, t) in kFrontier 10 (Checker.rootBox r) kt do
-          tasks := tasks.push (r, Task.spawn fun _ => Checker.checkTree b t)
-      let mut bad := 0
-      for (r, t) in tasks do
-        if !t.get then
-          bad := bad + 1
-          if bad ≤ 5 then IO.println s!"check: reject in root {r}"
-      let t1 ← IO.monoMsNow
-      IO.println s!"check: {tasks.size} tasks, {bad} rejected, max K {mk}, {t1 - t0} ms"
-      return if bad == 0 then 0 else 1
-  IO.println "usage: cayleyCert check FILE"
-  return 1
+def rootIndex (s : String) : IO Nat := do
+  if let some r := s.toNat? then
+    if r < 15 then return r
+  throw <| IO.userError "expected root index 0–14"
+
+def coordinate (s : String) : IO Float := do
+  let .ok (.num n) := Lean.Json.parse s | throw <| IO.userError s!"invalid coordinate: {s}"
+  return n.toFloat
+
+/-- Keep small margins visible near aligned configurations. -/
+def margin (x : Float) : String :=
+  if x == 0 then "0" else
+  let e := x.abs.log10.floor
+  s!"{x / Float.pow 10 e}e{e.toInt64.toInt}"
+
+def run (args : List String) : IO Unit := do
+  match args with
+  | ["export", file] => search (List.range 15) (some file)
+  | ["search"] => search (List.range 15) none
+  | ["search", r] => search [← rootIndex r] none
+  | ["check", file] => check file
+  | ["probe", r, u, v, x, y, z] =>
+    let coords ← #[u, v, x, y, z].mapM coordinate
+    let (gap, i, n) ← IO.ofExcept <| Search.probe (← rootIndex r) coords
+    IO.println s!"maximum edge violation {margin gap} at vertex {i}, outer hull has {n} edges"
+  | _ => throw <| IO.userError <|
+      "usage: cayleyCert (export FILE | search [ROOT] | check FILE | probe ROOT U V X Y Z)"
+
+end CayleyCert
+
+public def main (args : List String) : IO UInt32 := do
+  try
+    CayleyCert.run args
+    return 0
+  catch e =>
+    IO.eprintln s!"cayleyCert: {e}"
+    return 1

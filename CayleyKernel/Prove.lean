@@ -62,10 +62,6 @@ private def proveTree (name : Name) (b : Box) (t : Tree) : CoreM Expr := do
   declare name box (mkApp3 (mkConst ``certified_chunk) box (treeE t) refl)
   return mkConst name
 
-/-- Four preliminary bisections give 16 independent jobs per root. -/
-private def axes (r : Nat) : List Nat :=
-  if r < 3 then [2, 3, 4, 0] else if r < 9 then [2, 3, 0, 2] else [2, 3, 2, 3]
-
 private def pieceName (r i : Nat) := `Cayley.Kernel ++ Name.mkSimple s!"piece_{r}_{i}"
 
 /-- Cyclic offsets chosen to balance the observed leaf counts across workers.
@@ -80,10 +76,7 @@ elab "cayley_batch " w:num : command => do
   let mut ms := 0
   for r in [:15] do
     let i := pieceIndex r w.getNat
-    let mut b := rootBox r
-    for d in axes r, bit in [8, 4, 2, 1] do
-      let (x, y) := b.split d
-      b := if i &&& bit == 0 then x else y
+    let b := Search.pieceBox r i
     let t0 ← IO.monoMsNow
     let t ← match Search.search b with
       | .ok t => pure t
@@ -108,7 +101,7 @@ elab "cayley_roots" : command => Command.liftCoreM do
   for r in [:15] do
     let name := `Cayley.Kernel ++ Name.mkSimple s!"root_{r}"
     withExporting <| declare name (mkApp (mkConst ``rootBox) (mkRawNatLit r))
-      (assemble r 0 (rootBox r) (axes r))
+      (assemble r 0 (rootBox r) (Search.pieceAxes r))
 
 end
 
