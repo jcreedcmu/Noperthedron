@@ -92,7 +92,7 @@ theorem gR_exactVertex (m : ℕ) (T : VertexIndex) :
     (gR m).toEuclideanLin (exactVertex T) =
       exactVertex ⟨⟨(T.k.val + m) % 15, Nat.mod_lt _ (by norm_num)⟩, T.ℓ, T.i⟩ := by
   have h : ∀ (k : ℕ) (v : ℝ³), RzL (2 * π * k / 15) v = (gR k).toEuclideanLin v := fun _ _ => rfl
-  simp only [exactVertex]
+  simp only [exactVertex_eq_RzL]
   rw [map_zsmul, h, h, gR_mod, add_comm, ← gR_mul]
   simp [Matrix.toLpLin_apply, Matrix.mulVec_mulVec]
 

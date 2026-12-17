@@ -81,14 +81,14 @@ theorem c3_norm_le_one : ‖C3R‖ ≤ 1 := by
   norm_num
 
 noncomputable
-def Cpt : Fin 3 → ℝ³
-| 0 => C1R
-| 1 => C2R
-| 2 => C3R
+def Cpt : Fin 3 → ℝ³ := ![C1R, C2R, C3R]
 
+/-- The vertex `(-1)^ℓ • Rz(2πk/15) (C i)`, written out in coordinates. -/
 noncomputable
-def exactVertex (idx : VertexIndex) :=
-  (-1)^idx.ℓ.val • RzL (2 * π * (idx.k : ℝ) / 15) (Cpt idx.i)
+def exactVertex (idx : VertexIndex) : ℝ³ :=
+  let θ := 2 * π * (idx.k : ℝ) / 15
+  let c := Cpt idx.i
+  (-1) ^ idx.ℓ.val • !₂[cos θ * c 0 - sin θ * c 1, sin θ * c 0 + cos θ * c 1, c 2]
 
 lemma exactVertex_eq_vec (k : Fin 15) (ℓ : Fin 2) (i : Fin 3) :
     let θ := 2 * π * (k : ℝ) / 15
@@ -96,7 +96,10 @@ lemma exactVertex_eq_vec (k : Fin 15) (ℓ : Fin 2) (i : Fin 3) :
       (-1)^ℓ.val •
         !₂[cos θ * Cpt i 0 - sin θ * Cpt i 1,
            sin θ * Cpt i 0 + cos θ * Cpt i 1,
-           Cpt i 2] := by
+           Cpt i 2] := rfl
+
+lemma exactVertex_eq_RzL (idx : VertexIndex) :
+    exactVertex idx = (-1)^idx.ℓ.val • RzL (2 * π * (idx.k : ℝ) / 15) (Cpt idx.i) := by
   simp only [exactVertex, Int.reduceNeg, RzL, Matrix.toEuclideanLin, Matrix.toLpLin, Rz_mat,
     LinearEquiv.trans_apply, LinearMap.coe_toContinuousLinearMap', LinearEquiv.arrowCongr_apply,
     LinearEquiv.symm_symm, WithLp.linearEquiv_apply, AddEquiv.toEquiv_eq_coe, Equiv.toFun_as_coe,
@@ -123,7 +126,8 @@ noncomputable
 abbrev exactHull : Set ℝ³ := convexHull ℝ exactVerts
 
 lemma exactVertex_norm_le_one (j : VertexIndex) : ‖exactVertex j‖ ≤ 1 := by
-  simp only [exactVertex, norm_smul, norm_pow, norm_neg, norm_one, one_pow, one_mul]
+  rw [exactVertex_eq_RzL]
+  simp only [norm_smul, norm_pow, norm_neg, norm_one, one_pow, one_mul]
   rw [Bounding.Rz_preserves_norm]
   generalize h : j.i = s
   fin_cases s

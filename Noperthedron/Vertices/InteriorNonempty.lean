@@ -52,7 +52,7 @@ theorem affineIndVertsR_subset_exactVerts :
   fin_cases i <;>
     simp only [affineIndVertsR, exactVerts, Finset.coe_image] <;>
     [use ⟨0, 0, 0⟩; use ⟨0, 0, 1⟩; use ⟨0, 0, 2⟩; use ⟨0, 1, 0⟩] <;>
-    simp [RzL_zero_eq_one, exactVertex, Cpt]
+    simp [exactVertex_eq_RzL, RzL_zero_eq_one, Cpt]
 
 theorem exactVerts_affineSpan_eq_top :
     affineSpan ℝ (exactVerts : Set Euc(3)) = ⊤ := by

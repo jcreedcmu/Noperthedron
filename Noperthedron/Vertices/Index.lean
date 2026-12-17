@@ -17,7 +17,7 @@ structure VertexIndex : Type where
   k : Fin 15
   ℓ : Fin 2
   i : Fin 3
-deriving Fintype, DecidableEq, Repr, Nonempty
+deriving Fintype
 
 end
 
