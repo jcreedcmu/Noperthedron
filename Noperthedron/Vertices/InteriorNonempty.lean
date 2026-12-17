@@ -19,9 +19,9 @@ open Real
 
 /-- Four vertices forming a full-dimensional tetrahedron inside the Noperthedron. -/
 noncomputable
-def affineIndVertsR : Fin 4 → Euc(3) := ![c₁, c₂, c₃, -c₁]
+def affineIndVertsR : Fin 4 → Euc(3) := ![C₁, C₂, C₃, -C₁]
 
-/-- The three differences from `-c₁` have nonzero determinant. -/
+/-- The three differences from `-C₁` have nonzero determinant. -/
 theorem affineIndVertsRAffine : AffineIndependent ℝ affineIndVertsR := by
   rw [affineIndependent_iff_linearIndependent_vsub ℝ affineIndVertsR 3]
   rw [← linearIndependent_equiv (finSuccAboveEquiv 3)]
@@ -29,7 +29,7 @@ theorem affineIndVertsRAffine : AffineIndependent ℝ affineIndVertsR := by
     (affineIndVertsR (Fin.castSucc i) - affineIndVertsR 3) j
   have hdet : M.det ≠ 0 := by
     rw [Matrix.det_fin_three]
-    dsimp [M, affineIndVertsR, c₁, c₂, c₃]
+    dsimp [M, affineIndVertsR, C₁, C₂, C₃]
     norm_num
   have hli := (Matrix.linearIndependent_rows_of_det_ne_zero hdet).map'
     (WithLp.linearEquiv 2 ℝ (Fin 3 → ℝ)).symm.toLinearMap (LinearEquiv.ker _)

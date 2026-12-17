@@ -27,61 +27,61 @@ namespace Noperthedron
 open Real
 
 noncomputable
-def c₁ : ℝ³ := !₂[152024884 / 259375205, 0, 210152163 / 259375205]
+def C₁ : ℝ³ := !₂[152024884 / 259375205, 0, 210152163 / 259375205]
 
 noncomputable
-def c₂ : ℝ³ := !₂[6632738028 / 10^10, 6106948881 / 10^10, 3980949609 / 10^10]
+def C₂ : ℝ³ := !₂[6632738028 / 10^10, 6106948881 / 10^10, 3980949609 / 10^10]
 
 noncomputable
-def c₃ : ℝ³ := !₂[8193990033 / 10^10, 5298215096 / 10^10, 1230614493 / 10^10]
+def C₃ : ℝ³ := !₂[8193990033 / 10^10, 5298215096 / 10^10, 1230614493 / 10^10]
 
-theorem c₁_norm_one : ‖c₁‖ = 1 := by
+theorem C₁_norm_one : ‖C₁‖ = 1 := by
   rw [EuclideanSpace.norm_eq]
-  have lez : 0 ≤ ∑ i, ‖c₁ i‖ ^ 2 := by positivity
+  have lez : 0 ≤ ∑ i, ‖C₁ i‖ ^ 2 := by positivity
   rw [← Real.sq_sqrt lez]
   simp only [Real.norm_eq_abs, sq_abs]
-  unfold c₁
+  unfold C₁
   simp only [Fin.sum_univ_three, Matrix.cons_val]
   norm_num
 
-theorem c₂_norm_bound : ‖c₂‖ ∈ Set.Ioo (98/100) (99/100) := by
+theorem C₂_norm_bound : ‖C₂‖ ∈ Set.Ioo (98/100) (99/100) := by
   rw [EuclideanSpace.norm_eq]
   constructor
   · refine lt_sqrt_of_sq_lt ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold c₂
+    unfold C₂
     simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
   · refine (sqrt_lt' (by norm_num)).mpr ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold c₂
+    unfold C₂
     simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
 
-theorem c₂_norm_le_one : ‖c₂‖ ≤ 1 := by
-  grw [c₂_norm_bound.2]
+theorem C₂_norm_le_one : ‖C₂‖ ≤ 1 := by
+  grw [C₂_norm_bound.2]
   norm_num
 
-theorem c₃_norm_bound : ‖c₃‖ ∈ Set.Ioo (98/100) (99/100) := by
+theorem C₃_norm_bound : ‖C₃‖ ∈ Set.Ioo (98/100) (99/100) := by
   rw [EuclideanSpace.norm_eq]
   constructor
   · refine lt_sqrt_of_sq_lt ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold c₃
+    unfold C₃
     simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
   · refine (sqrt_lt' (by norm_num)).mpr ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold c₃
+    unfold C₃
     simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
 
-theorem c₃_norm_le_one : ‖c₃‖ ≤ 1 := by
-  grw [c₃_norm_bound.2]
+theorem C₃_norm_le_one : ‖C₃‖ ≤ 1 := by
+  grw [C₃_norm_bound.2]
   norm_num
 
 noncomputable
-def Cpt : Fin 3 → ℝ³ := ![c₁, c₂, c₃]
+def Cpt : Fin 3 → ℝ³ := ![C₁, C₂, C₃]
 
 /-- The vertex `(-1)^ℓ • Rz(2πk/15) (C i)`, written out in coordinates. -/
 noncomputable
@@ -131,9 +131,9 @@ lemma exactVertex_norm_le_one (j : VertexIndex) : ‖exactVertex j‖ ≤ 1 := b
   rw [Bounding.Rz_preserves_norm]
   generalize h : j.i = s
   fin_cases s
-  · simp [Cpt, c₁_norm_one]
-  · simp [Cpt, c₂_norm_le_one]
-  · simp [Cpt, c₃_norm_le_one]
+  · simp [Cpt, C₁_norm_one]
+  · simp [Cpt, C₂_norm_le_one]
+  · simp [Cpt, C₃_norm_le_one]
 
 /--
 The noperthedron is pointsymmetric.
