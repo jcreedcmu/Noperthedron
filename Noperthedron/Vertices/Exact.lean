@@ -26,26 +26,22 @@ namespace Noperthedron
 
 open Real
 
-def C1 : Fin 3 → ℚ := (1/259375205) * ![152024884, 0, 210152163]
-def C2 : Fin 3 → ℚ := (1/10^10) * ![6632738028, 6106948881, 3980949609]
-def C3 : Fin 3 → ℚ := (1/10^10) * ![8193990033, 5298215096, 1230614493]
+noncomputable
+def C1R : ℝ³ := !₂[152024884 / 259375205, 0, 210152163 / 259375205]
 
 noncomputable
-def C1R : EuclideanSpace ℝ (Fin 3) := WithLp.toLp 2 (fun i => C1 i)
+def C2R : ℝ³ := !₂[6632738028 / 10^10, 6106948881 / 10^10, 3980949609 / 10^10]
 
 noncomputable
-def C2R : EuclideanSpace ℝ (Fin 3) := WithLp.toLp 2 (fun i => C2 i)
-
-noncomputable
-def C3R : EuclideanSpace ℝ (Fin 3) := WithLp.toLp 2 (fun i => C3 i)
+def C3R : ℝ³ := !₂[8193990033 / 10^10, 5298215096 / 10^10, 1230614493 / 10^10]
 
 theorem c1_norm_one : ‖C1R‖ = 1 := by
   rw [EuclideanSpace.norm_eq]
   have lez : 0 ≤ ∑ i, ‖C1R i‖ ^ 2 := by positivity
   rw [← Real.sq_sqrt lez]
   simp only [Real.norm_eq_abs, sq_abs]
-  unfold C1R C1
-  simp only [Fin.sum_univ_three, Pi.mul_apply, Matrix.cons_val]
+  unfold C1R
+  simp only [Fin.sum_univ_three, Matrix.cons_val]
   norm_num
 
 theorem c2_norm_bound : ‖C2R‖ ∈ Set.Ioo (98/100) (99/100) := by
@@ -53,13 +49,13 @@ theorem c2_norm_bound : ‖C2R‖ ∈ Set.Ioo (98/100) (99/100) := by
   constructor
   · refine lt_sqrt_of_sq_lt ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold C2R C2
-    simp only [Fin.sum_univ_three, Pi.mul_apply, Matrix.cons_val]
+    unfold C2R
+    simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
   · refine (sqrt_lt' (by norm_num)).mpr ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold C2R C2
-    simp only [Fin.sum_univ_three, Pi.mul_apply, Matrix.cons_val]
+    unfold C2R
+    simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
 
 theorem c2_norm_le_one : ‖C2R‖ ≤ 1 := by
@@ -71,13 +67,13 @@ theorem c3_norm_bound : ‖C3R‖ ∈ Set.Ioo (98/100) (99/100) := by
   constructor
   · refine lt_sqrt_of_sq_lt ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold C3R C3
-    simp only [Fin.sum_univ_three, Pi.mul_apply, Matrix.cons_val]
+    unfold C3R
+    simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
   · refine (sqrt_lt' (by norm_num)).mpr ?_
     simp only [Real.norm_eq_abs, sq_abs]
-    unfold C3R C3
-    simp only [Fin.sum_univ_three, Pi.mul_apply, Matrix.cons_val]
+    unfold C3R
+    simp only [Fin.sum_univ_three, Matrix.cons_val]
     norm_num
 
 theorem c3_norm_le_one : ‖C3R‖ ≤ 1 := by

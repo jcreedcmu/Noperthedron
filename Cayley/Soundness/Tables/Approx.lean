@@ -65,7 +65,7 @@ theorem cTab_err (i : ℕ) (hi : i < 3) :
     |Cpt ⟨i, hi⟩ 2 - ((cTab i).2.2 : ℝ) / 2 ^ 80| ≤ 1 / 2 ^ 80 ∧
     |((cTab i).1 : ℝ) / 2 ^ 80| ≤ 1 ∧ |((cTab i).2.1 : ℝ) / 2 ^ 80| ≤ 1 := by
   interval_cases i <;>
-    simp [Cpt, C1R, C2R, C3R, C1, C2, C3, cTab, abs_le] <;> norm_num
+    simp [Cpt, C1R, C2R, C3R, cTab, abs_le] <;> norm_num
 
 /-- An integer triple as a real vector. -/
 def svec (S : ℤ × ℤ × ℤ) : Fin 3 → ℝ := ![(S.1 : ℝ), S.2.1, S.2.2]
@@ -146,7 +146,7 @@ theorem tau_pair (s t : ℕ) (hs : s < 90) (h : tauPair s = some t) :
   simp only
   rw [hc, hsn]
   have hC : Cpt 2 = WithLp.toLp 2 (fun i => ((![c3xR / 10 ^ 10, c3yR / 10 ^ 10, 1230614493 / 10 ^ 10] : Fin 3 → ℝ) i)) := by
-    ext i; fin_cases i <;> simp [Cpt, C3R, C3, c3xR, c3yR] <;> norm_num
+    ext i; fin_cases i <;> simp [Cpt, C3R, c3xR, c3yR]
   have hk2 : kapR ≠ 0 := by unfold kapR c3xR c3yR; norm_num
   have hl01 : l = 0 ∨ l = 1 := by omega
   rcases hl01 with hl0 | hl1

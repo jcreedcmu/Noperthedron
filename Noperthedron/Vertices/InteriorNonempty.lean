@@ -29,7 +29,7 @@ theorem affineIndVertsRAffine : AffineIndependent ℝ affineIndVertsR := by
     (affineIndVertsR (Fin.castSucc i) - affineIndVertsR 3) j
   have hdet : M.det ≠ 0 := by
     rw [Matrix.det_fin_three]
-    dsimp [M, affineIndVertsR, C1R, C2R, C3R, C1, C2, C3]
+    dsimp [M, affineIndVertsR, C1R, C2R, C3R]
     norm_num
   have hli := (Matrix.linearIndependent_rows_of_det_ne_zero hdet).map'
     (WithLp.linearEquiv 2 ℝ (Fin 3 → ℝ)).symm.toLinearMap (LinearEquiv.ker _)
