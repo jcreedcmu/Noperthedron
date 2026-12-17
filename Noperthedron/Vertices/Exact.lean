@@ -2,21 +2,19 @@ module
 
 public import Mathlib.Tactic.Positivity.Finset
 public import Noperthedron.Bounding.OpNorm
+public import Noperthedron.MainTheorem
 public import Noperthedron.PointSym
-public import Noperthedron.Vertices.Index
 
 @[expose] public section
 
 /-!
-This file covers [SY25] §2.1, defining the Noperthedron vertices.
+This file covers [SY25] §2.1: basic facts about the Noperthedron vertices
+`Noperthedron.exactVertex` and `Noperthedron.exactVerts`, which are defined in
+`Noperthedron.MainTheorem` so that the main theorem can be stated with Mathlib imports alone.
 
 ## Main definitions
 
-- `Noperthedron.exactVertex`: The exact Noperthedron vertices, as a function
-  from `Noperthedron.VertexIndex` to `ℝ³`.
-
-- `Noperthedron.exactVerts`: The vertices as a `Finset`, and `Noperthedron.exactHull`,
-  their convex hull.
+- `Noperthedron.exactHull`: the convex hull of the vertices.
 
 -/
 
@@ -25,15 +23,6 @@ open scoped Matrix
 namespace Noperthedron
 
 open Real
-
-noncomputable
-def C₁ : ℝ³ := !₂[152024884 / 259375205, 0, 210152163 / 259375205]
-
-noncomputable
-def C₂ : ℝ³ := !₂[6632738028 / 10^10, 6106948881 / 10^10, 3980949609 / 10^10]
-
-noncomputable
-def C₃ : ℝ³ := !₂[8193990033 / 10^10, 5298215096 / 10^10, 1230614493 / 10^10]
 
 theorem C₁_norm_one : ‖C₁‖ = 1 := by
   rw [EuclideanSpace.norm_eq]
@@ -80,16 +69,6 @@ theorem C₃_norm_le_one : ‖C₃‖ ≤ 1 := by
   grw [C₃_norm_bound.2]
   norm_num
 
-noncomputable
-def Cpt : Fin 3 → ℝ³ := ![C₁, C₂, C₃]
-
-/-- The vertex `(-1)^ℓ • Rz(2πk/15) (C i)`, written out in coordinates. -/
-noncomputable
-def exactVertex (idx : VertexIndex) : ℝ³ :=
-  let θ := 2 * π * (idx.k : ℝ) / 15
-  let c := Cpt idx.i
-  (-1) ^ idx.ℓ.val • !₂[cos θ * c 0 - sin θ * c 1, sin θ * c 0 + cos θ * c 1, c 2]
-
 lemma exactVertex_eq_vec (k : Fin 15) (ℓ : Fin 2) (i : Fin 3) :
     let θ := 2 * π * (k : ℝ) / 15
     exactVertex ⟨k, ℓ, i⟩ =
@@ -110,9 +89,6 @@ lemma exactVertex_eq_RzL (idx : VertexIndex) :
     WithLp.linearEquiv_symm_apply, Equiv.invFun_as_coe, AddEquiv.coe_toEquiv_symm,
     WithLp.addEquiv_symm_apply]
   ring_nf
-
-noncomputable
-def exactVerts : Finset ℝ³ := Finset.image exactVertex Finset.univ
 
 theorem exactVerts_pointsym : PointSym (exactVerts : Set ℝ³) := by
   intro x hx

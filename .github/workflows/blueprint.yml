@@ -73,6 +73,14 @@ jobs:
           lake build cayleyCert
           lake env lean CayleyCertTest.lean
 
+      # `Challenge.lean` states the results with Mathlib imports alone, for the Palomar
+      # registry. It must be `Noperthedron/MainTheorem.lean` verbatim, followed by the
+      # `sorry`-ed theorems.
+      - name: Check Challenge.lean
+        run: |
+          cmp -n "$(stat -c %s Noperthedron/MainTheorem.lean)" Noperthedron/MainTheorem.lean Challenge.lean
+          lake env lean Challenge.lean
+
       - name: "lake exe mk_all --check"
         run: |
           set -e
