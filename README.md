@@ -129,10 +129,6 @@ The run started with an empty project build directory and reused compiled
 dependencies. It included compiling the search, finding witnesses, proving
 soundness and kernel-checking all 12 roots.
 
-An earlier build with Lean 4.36.0 took 1 min 56 s on a 16-core machine.
-Its peak memory was **3.41 GiB**, measured by sampling the sum of Linux
-proportional set sizes across build processes every three seconds.
-
 ### Build options
 
 CI builds the general soundness proof and checks one root. Run `lake build`
