@@ -35,16 +35,6 @@ files agree. [Solution.lean](Solution.lean) proves them from `CayleyKernel.Main`
 `lake comparator` (configured by [comparator.json](comparator.json)) checks that the
 solution proves exactly the challenge's statements using only the standard axioms.
 
-After building the project, you can check both statements in Lean.
-
-```lean
-import CayleyKernel.Main
-
-#check (Cayley.Kernel.noperthedron_not_rupert : ¬ IsRupert Noperthedron.exactVerts)
-#check (Cayley.Kernel.exists_not_rupert : ExistsNonRupertPolyhedron)
-#print axioms Cayley.Kernel.exists_not_rupert
-```
-
 ## How the proof fits together
 
 The key observation is that the orientation of the screen axes doesn't
