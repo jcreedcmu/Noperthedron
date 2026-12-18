@@ -38,11 +38,15 @@ theorem left (m : Form) (q : Lift R) : Linear (fun p => m.eval p q) := by
   generalize chartMI 1 = M
   split_ifs <;> dsimp only <;> ring
 
+theorem Form.symm (m : Form) (p q : Lift R) : m.eval p q = m.eval q p := by
+  simp only [Form.eval, polarImage, mul_comm q.w p.w, mul_comm q.x p.x,
+    mul_comm q.y p.y, mul_comm q.z p.z, add_comm (q.w * _) (p.w * _),
+    add_right_comm _ (q.x * _) (p.x * _), add_right_comm _ (q.y * _) (p.y * _),
+    add_right_comm _ (q.z * _) (p.z * _)]
+
 theorem right (m : Form) (p : Lift R) : Linear (m.eval p) := by
-  intro a q q'
-  simp only [Form.eval,gapScore,polarImage,mix]
-  generalize chartMI 1 = M
-  split_ifs <;> dsimp only <;> ring
+  rw [show m.eval p = fun q => m.eval q p from funext (m.symm p)]
+  exact left m p
 
 /-- Low bit selects the first face coordinate, high bit the radius. -/
 def cube (a b c : R × R) (p : ℕ → Lift R) : Lift R :=
@@ -155,64 +159,19 @@ theorem vertex_bound {b : Box} (hb : Inv b) (i : ℕ) :
   rw [two_mul, pow_add]
   exact face_bound _ _ _ _ _ _ rfl (h 2 _) (h 3 _) (h 4 _)
 
-theorem ones_eq : ones64 = packN PW (fun _ => 1) 64 := by decide +kernel
+theorem sign64_eq : (sign64 : ℤ) = pack PW (fun _ => 2^(PW-1)) 64 := by decide +kernel
 
-theorem signs (g : ℕ → ℤ) (hg : ∀ i, (g i).natAbs < 2^(PW-1))
-    (ok : let z := ∑ k ∈ Finset.range 64, g k * (2:ℤ)^(PW*k)
-          let digits := (z + (Nat.shiftLeft ones64 (PW-1) : Nat)).toNat
-          Nat.land (Nat.shiftRight digits (PW-1)) ones64 = ones64) :
-    ∀ i < 64, 0 ≤ g i := by
-  let d (i : ℕ) := (g i + p2 (PW-1)).toNat
-  have hn (i : ℕ) : 0 ≤ g i + p2 (PW-1) := by
-    have := hg i; unfold p2; omega
-  have hd (i : ℕ) (_ : i < 64) : d i < 2^PW := by
-    have := hg i
-    rw [show 2^PW = 2^(PW-1)*2 by decide]
-    unfold d p2
-    omega
-  have enc : ((∑ k ∈ Finset.range 64, g k * (2:ℤ)^(PW*k)) +
-      (Nat.shiftLeft ones64 (PW-1) : Nat)).toNat = packN PW d 64 := by
-    have shift (x n : ℕ) : Nat.shiftLeft x n = x * 2^n := Nat.shiftLeft_eq x n
-    rw [shift,ones_eq,packN_eq_sum,Finset.sum_mul,← Int.toNat_natCast (packN PW d 64)]
-    apply congrArg Int.toNat
-    rw [packN_eq_sum]
-    push_cast
-    rw [← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [show (d i : ℤ) = _ from Int.toNat_of_nonneg (hn i)]
-    simp [p2]; ring
-  dsimp only at ok
-  rw [enc,ones_eq] at ok
-  intro i hi
-  have h := congrArg (fun n : ℕ => n.testBit (PW*i)) ok
-  have hu : ∀ j < 64, (fun _ => 1) j < 2^PW := fun _ _ => (by decide : 1 < (2:ℕ)^PW)
-  change ((packN PW d 64 >>> (PW-1)) &&& packN PW (fun _ => 1) 64).testBit (PW*i) = _ at h
-  rw [Nat.testBit_land,Nat.testBit_shiftRight,testBit_packN hd,testBit_packN hu] at h
-  have hw : 0 < PW := by decide
-  have hy : PW*i < PW*64 := Nat.mul_lt_mul_of_pos_left hi hw
-  have hj : (PW-1+PW*i)/PW = i := by unfold PW; omega
-  have hk : (PW-1+PW*i)%PW = PW-1 := by unfold PW; omega
-  have hm : PW*i%PW = 0 := by unfold PW; omega
-  have ht := testBit_top (n := PW-1) (x := d i) (by rw [Nat.sub_add_cancel hw]; exact hd _ hi)
-  simp only [hj,hk,hm,hy,decide_true,Nat.testBit_zero,ht] at h
-  simp only [Bool.and_true,Bool.and_eq_true,decide_eq_true_eq] at h
-  have : 2^(PW-1) ≤ d i := h.2
-  unfold d p2 at this
-  have : 0 < 2^(PW-1) := Nat.two_pow_pos _
-  omega
+theorem testBit_sign64 : ∀ i < 64, sign64.testBit (PW*i+(PW-1)) = true := by decide +kernel
 
 theorem entries {b : Box} {S : ℤ × ℤ × ℤ} {pair : Bool} {a : Normal} (hb : Inv b)
     (ok : polar (polarData b S pair) a = true) (i j : ℕ) (hi : i < 8) (hj : j < 8) :
     (0:ℤ) ≤ (Form.mk b.chart S pair a).eval (vertex b i) (vertex b j) := by
   let m := Form.mk b.chart S pair a
   simp only [polar,polarData,Bool.and_eq_true,Nat.blt_eq,Nat.beq_eq] at ok
-  have eq : gapScore Int.sub id a
-      (polarImage Int.sub id b.chart S pair (grid b (p2 PW)) (grid b (p2 (8*PW)))) =
-      ∑ k ∈ Finset.range 64, entry b m k * (2:ℤ)^(PW*k) := packed b m
-  rw [eq] at ok
-  have h := signs (entry b m) (fun k =>
-    (eval_bound m (vertex_bound hb _) (vertex_bound hb _)).trans_lt ok.1) ok.2
-    (8*j+i) (by omega)
+  have h := signs (B := PW-1) (g := entry b m) (exempt := 0) (packed b m) sign64_eq
+    (fun _ _ => (eval_bound m (vertex_bound hb _) (vertex_bound hb _)).trans_lt ok.1)
+    (by rw [Nat.or_zero]; exact ok.2) (by omega : 8*j+i < 64)
+    (testBit_sign64 _ (by omega)) (by simp)
   rwa [entry,show (8*j+i)%8=i by omega,show (8*j+i)/8=j by omega] at h
 
 end Cayley.Polar

@@ -56,7 +56,7 @@ reduction cache before the next check. Use literal boxes at each join
 so that comparing the boxes only requires reducing one split. -/
 private def proveTree (name : Name) (b : Box) (t : Tree) : CoreM Expr := do
   if let .split d l r := t then
-    if leaves t > 16 then
+    if leaves t > 4 then
       let (x, y) := b.split d
       return join b d (← proveTree (name.num 0) x l) (← proveTree (name.num 1) y r)
   let refl := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)

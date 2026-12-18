@@ -157,12 +157,18 @@ $G_k$ and a choice $N=1$ or $N=(0,n)$ for the view half-turn. It checks
 
 $$\sigma\langle N A_j(1,r) G_k,A_a\rangle>\|N\|\,\|A_j\|^2.$$
 
-The left side is affine in each coordinate separately. The right side is
-convex in each coordinate, since the view is separately affine. Holding
-the sign fixed is essential. A strict inequality at both ends of one
-interval persists throughout it. Applying that argument five times
-proves the result from the 32 corner checks.
-[Corners.lean](Soundness/Leaf/Corners.lean) gives the interpolation proof.
+Fix the sign throughout the box. At a fixed view, the left side has the form
+$C+\rho(a+b s_0+c s_1)$. The minimum of $m x$ on $[l-h,l+h]$ is
+$m l-|m|h$. Apply this rule to both free face coordinates. Since
+$\rho\ge 0$, their minima give the smallest coefficient of $\rho$.
+Apply the same rule once more to minimize over the radial interval.
+
+This leaves four tests, one for each corner of the viewing rectangle.
+For any fixed rotation the score is affine in each viewing coordinate,
+and the norm on the right is convex in each. Interpolating first in
+one coordinate and then in the other proves the inequality throughout
+the rectangle. [Corners.lean](Soundness/Leaf/Corners.lean) formalizes
+this argument.
 
 The checker scales both bases by $10^{10}$ and the phase by $2^{80}$.
 The scaled phase has error at most $2^{10}$ in norm. The other factors
@@ -195,7 +201,7 @@ checker tests every ordered pair with the required rounding allowance.
 
 [Leaf.lean](Checker/Leaf.lean) checks the resulting
 integer witnesses. [Prove.lean](../CayleyKernel/Prove.lean) submits
-subtrees of at most 16 leaves to the kernel by reflexivity and joins their
+subtrees of at most four leaves to the kernel by reflexivity and joins their
 proofs. [Bridge.lean](Soundness/Bridge.lean) proves that the roots cover the required
 poses. Neither the floating-point search nor a saved certificate is a
 hypothesis of the final theorem.

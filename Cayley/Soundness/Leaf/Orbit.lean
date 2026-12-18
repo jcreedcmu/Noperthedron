@@ -1,7 +1,6 @@
 module
 
 public import Cayley.Soundness.Leaf.Corners
-public import Cayley.Soundness.Leaf.Gap
 
 @[expose] public section
 
@@ -59,8 +58,8 @@ theorem tab_identity (n q c : H) (k : ℕ) :
   simp only [tab,axial,delta,Q4.prod,Q4.dot]
   ring
 
-theorem norm_rot {j f X} (hp : PointOK (idx j) f X) : ‖vec4 (rot j f X)‖ ≤ 10^10 * 4 := by
-  unfold rot pose
+theorem norm_rot {j f X} (hp : PointOK (idx j) f X) : ‖vec4 (pose j (rOf f X))‖ ≤ 10^10 * 4 := by
+  unfold pose
   rw [norm_prod]
   refine mul_le_mul (norm_base _) ?_ (norm_nonneg _) (by positivity)
   apply (sq_le_sq₀ (norm_nonneg _) (by positivity)).mp
@@ -71,9 +70,9 @@ theorem norm_rot {j f X} (hp : PointOK (idx j) f X) : ‖vec4 (rot j f X)‖ ≤
 
 theorem no_winner {j e d neg k f X} (hp : PointOK (idx j) f X)
     (hw : Wins j (rOf f X) (view (X 0) (X 1))) (hk : k < 15)
-    (h : Beats j e d neg k f X) : False := by
-  let n := sight e X
-  let q := rot j f X
+    (h : Beats j d neg k (ray e (view (X 0) (X 1))) (pose j (rOf f X))) : False := by
+  let n := ray e (view (X 0) (X 1))
+  let q := pose j (rOf f X)
   have he : |comp n q (delta k) (base d)| ≤ ‖vec4 n‖ * (10^20 * 2^20) := by
     refine (dot_bound _ _).trans ?_
     rw [norm_prod,norm_prod]

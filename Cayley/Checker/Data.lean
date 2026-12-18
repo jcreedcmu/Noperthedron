@@ -36,10 +36,10 @@ def vertex (t : Nat) : Int × Int × Int :=
 
 def vtxI : List (Int × Int × Int) := (List.range 90).map vertex
 
-/-- Packs a list of entries into 320-bit slots, entry `t` at bits `320 t … 320 t + 319`. -/
+/-- Packs a list of entries into 128-bit slots, entry `t` at bits `128 t … 128 t + 127`. -/
 def packT : List Nat → Nat
   | [] => 0
-  | d :: l => Nat.add d (Nat.shiftLeft (packT l) 320)
+  | d :: l => Nat.add d (Nat.shiftLeft (packT l) 128)
 
 /-- The slot offset of the packed vertex tables. -/
 def offT : Int := Int.ofNat (2 ^ 90)
@@ -47,33 +47,26 @@ def offT : Int := Int.ofNat (2 ^ 90)
 /-!
 ### Packed vertex tables
 
-Slot `t` (bits `320 t … 320 t + 319`) of each table holds an entry for vertex `t`: with
-`B = 2^90` and `c_t` the `x`, `y` or `z` coordinate, `tp` stores `B + c_t`, `tn` stores
-`B - c_t`. The offset keeps all entries nonnegative.
+Each slot holds a coordinate translated by `offT` for random access.
+Subtracting `offT * onesT` recovers the signed sum of the coordinates
+times their positional weights for the parallel support comparison.
 
-`quickV` selects the sign of each coordinate table to compare one normal with
-all 90 vertices at once. The guards in `supports` prevent carries between slots.
-
-The tables are computed by `eval_nat%` when this file is elaborated, so the kernel sees
-numerals. The theorems `tpx_eq` through `onesT_eq` in `Cayley/Soundness/Leaf/VertexTables.lean` relate them
-to `vtxI`.
+The tables are computed by `eval_nat%` and checked against their defining
+sums in `Cayley/Soundness/Leaf/VertexTables.lean`.
 -/
 
 def tpx : Nat := eval_nat% packT (vtxI.map fun v => (offT + v.1).toNat)
-def tnx : Nat := eval_nat% packT (vtxI.map fun v => (offT - v.1).toNat)
 def tpy : Nat := eval_nat% packT (vtxI.map fun v => (offT + v.2.1).toNat)
-def tny : Nat := eval_nat% packT (vtxI.map fun v => (offT - v.2.1).toNat)
 def tpz : Nat := eval_nat% packT (vtxI.map fun v => (offT + v.2.2).toNat)
-def tnz : Nat := eval_nat% packT (vtxI.map fun v => (offT - v.2.2).toNat)
 
 /-- One in each of the 90 slots. Multiplying by a constant puts that constant in every slot. -/
 def onesT : Nat := eval_nat% packT (vtxI.map fun _ => 1)
 
-/-- The sign bits of the packed slots, `Σ_T 2^(320 T + 319)`. -/
-def signT : Nat := Nat.shiftLeft onesT 319
+/-- The sign bits of the packed slots, `Σ_T 2^(128 T + 127)`. -/
+def signT : Nat := Nat.shiftLeft onesT 127
 
-/-- Coordinate `t` of a packed table, `(tab >>> 320 t) mod 2^320`. -/
-def slot (tab t : Nat) : Int := ((Nat.land (Nat.shiftRight tab (320 * t)) (2 ^ 320 - 1) : Nat) : Int)
+/-- Coordinate `t` of a packed table, `(tab >>> 128 t) mod 2^128`. -/
+def slot (tab t : Nat) : Int := ((Nat.land (Nat.shiftRight tab (128 * t)) (2 ^ 128 - 1) : Nat) : Int)
 
 /-- `2^k` as an integer. -/
 def p2 (k : Nat) : Int := ((2 ^ k : Nat) : Int)

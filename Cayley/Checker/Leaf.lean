@@ -21,11 +21,9 @@ def gFace {R : Type} (face : Nat) (sg s0 s1 : R) : R × R × R :=
 def vS (s : Nat) : Int × Int × Int :=
   (slot tpx s - (2 ^ 90 : Nat), slot tpy s - (2 ^ 90 : Nat), slot tpz s - (2 ^ 90 : Nat))
 
-/-- All 90 support differences, with an offset in each slot. -/
-def quickV (C e00 e01 e02 : Int) : Nat :=
-  let tab (e : Int) (tn tp : Nat) : Nat := Nat.mul (if 0 ≤ e then tn else tp) e.natAbs
-  Nat.add (Nat.add (Nat.mul onesT C.toNat) (tab e00 tnx tpx))
-    (Nat.add (tab e01 tny tpy) (tab e02 tnz tpz))
+/-- All 90 signed support differences, before biasing the sign bits. -/
+def quickV (q x y z : Int) : Int :=
+  (q + offT * (x+y+z)) * onesT - (x*tpx + y*tpy + z*tpz)
 
 /-- The point `((8 - k) v_a + k v_c) / 8` on the segment between two vertices, exact on the vertex grid. -/
 def blendS (a c k : Nat) : Int × Int × Int :=
@@ -60,13 +58,11 @@ def Normal.err (a : Normal) : Int :=
 /-- The paired vertex must beat every other vertex by twice the error allowance. -/
 def supports (a : Normal) (pair : Bool) : Bool :=
   let q := a.score - (if pair then 2 * a.err else 0)
-  let n := (a.x.natAbs : Int) + a.y.natAbs + a.z.natAbs
-  let C := p2 319 + q - p2 90 * n
-  let mask := Nat.land (quickV C a.x a.y a.z) signT
-  let exempt := if pair then Nat.shiftLeft 1 (320*a.top + 319) else 0
+  let size := q.natAbs + 2^81 * (a.x.natAbs + a.y.natAbs + a.z.natAbs)
+  let mask := Nat.land (quickV q a.x a.y a.z + signT).toNat signT
+  let exempt := if pair then Nat.shiftLeft 1 (128*a.top + 127) else 0
   Nat.blt a.top 90 && decide (a.err < a.score) &&
-    decide (0 ≤ C) && decide (C + 2 * p2 90 * n < p2 320) &&
-    Nat.beq (Nat.lor mask exempt) signT
+    Nat.blt size (2^127) && Nat.beq (Nat.lor mask exempt) signT
 
 /-- Homogeneous Cayley coordinates and the radius, with a common scale. -/
 structure Lift (R : Type) where
@@ -97,7 +93,8 @@ def grid (b : Box) (t : Int) : Lift Int :=
 
 def PW : Nat := 288
 
-def ones64 : Nat := Nat.div (2^(PW*64)-1) (2^PW-1)
+/-- High bit of each of the 64 corner slots. -/
+def sign64 : Nat := Nat.shiftLeft (Nat.div (2^(PW*64)-1) (2^PW-1)) (PW-1)
 
 /-- Polarize the Cayley numerator once for both normals. At contact, subtract
 the aligned point times the denominator before applying the chart. -/
@@ -145,9 +142,7 @@ def polarData (b : Box) (S : Int × Int × Int) (pair : Bool) : PolarData :=
 def polar (g : PolarData) (a : Normal) : Bool :=
   let size := gapScore Nat.add Int.natAbs a g.bound
   let z := gapScore Int.sub id a g.value
-  let digits := (z + (Nat.shiftLeft ones64 (PW-1) : Nat)).toNat
-  Nat.blt size (2^(PW-1)) &&
-    Nat.beq (Nat.land (Nat.shiftRight digits (PW-1)) ones64) ones64
+  Nat.blt size (2^(PW-1)) && Nat.beq (Nat.land (z + sign64).toNat sign64) sign64
 
 def checkNormal (b : Box) (g : PolarData) (pair : Option Nat) (a : Normal) (pos : Bool) : Bool :=
   (if pos then viewOK b a.x a.y a.z else viewOK b (-a.x) (-a.y) (-a.z)) &&

@@ -1,78 +1,88 @@
 module
 
-public import Mathlib.Algebra.BigOperators.ModEq
-public import Mathlib.Algebra.Order.Ring.Star
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import Mathlib.Tactic.Positivity
 public import Mathlib.Data.Nat.Bitwise
-public import Mathlib.Tactic.NormNum.Ineq
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Tactic.Ring
 
 @[expose] public section
 
 /-!
-# Slot-packed natural numbers
+# Reading signs from packed integers
 
-`packN W d n = Σ_{j < n} d j · 2^(W j)`. When every digit is below `2^W`, each bit can be read
-from the corresponding digit.
+Both the support and the corner tests add the same bias to each signed
+coefficient. After biasing, the high bit records nonnegativity.
 -/
 
 namespace Cayley.Pack
 
-/-- `Σ_{j < n} d j · 2^(W j)`. -/
-def packN (W : ℕ) (d : ℕ → ℕ) : ℕ → ℕ
+/-- Low slot first, so the recursive step drops exactly one digit. -/
+def pack (W : ℕ) (g : ℕ → ℤ) : ℕ → ℤ
   | 0 => 0
-  | n + 1 => packN W d n + d n * 2 ^ (W * n)
+  | n + 1 => 2^W * pack W (fun i => g (i+1)) n + g 0
 
-variable {W : ℕ} {d e : ℕ → ℕ} {n : ℕ}
-
-theorem packN_succ (n : ℕ) : packN W d (n + 1) = packN W d n + d n * 2 ^ (W * n) := rfl
-
-theorem packN_eq_sum : packN W d n = ∑ j ∈ Finset.range n, d j * 2 ^ (W * j) := by
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [packN_succ, ih, Finset.sum_range_succ]
-
-theorem packN_lt (hd : ∀ j < n, d j < 2 ^ W) : packN W d n < 2 ^ (W * n) := by
-  induction n with
-  | zero => simp [packN]
+theorem pack_eq_sum (W : ℕ) (g : ℕ → ℤ) (n : ℕ) :
+    pack W g n = ∑ i ∈ Finset.range n, g i * 2^(W*i) := by
+  induction n generalizing g with
+  | zero => simp [pack]
   | succ n ih =>
-    rw [packN_succ, Nat.mul_succ, pow_add]
-    have h1 := ih (fun j hj => hd j (by omega))
-    have h2 : d n + 1 ≤ 2 ^ W := hd n (by omega)
-    calc packN W d n + d n * 2 ^ (W * n) < 2 ^ (W * n) + d n * 2 ^ (W * n) := by omega
-      _ = (d n + 1) * 2 ^ (W * n) := by ring
-      _ ≤ 2 ^ W * 2 ^ (W * n) := Nat.mul_le_mul_right _ h2
-      _ = 2 ^ (W * n) * 2 ^ W := by ring
+    rw [pack, ih, Finset.sum_range_succ', Finset.mul_sum]
+    simp only [Nat.mul_succ, pow_add, mul_zero, pow_zero, mul_one]
+    congr 1
+    exact Finset.sum_congr rfl fun i _ => by ring
 
-theorem testBit_packN (hd : ∀ j < n, d j < 2 ^ W) (k : ℕ) :
-    (packN W d n).testBit k = (decide (k < W * n) && (d (k / W)).testBit (k % W)) := by
-  induction n with
-  | zero => simp [packN]
+/-- The bound ensures that biased digits neither borrow nor carry.
+Only the high bit of the requested digit needs to be read. -/
+theorem sign_of_bit {n i B : ℕ} {g : ℕ → ℤ} (hi : i < n)
+    (hg : ∀ j < n, (g j).natAbs < 2^B)
+    (ok : (pack (B+1) (fun j => g j + 2^B) n).toNat.testBit ((B+1)*i+B) = true) :
+    0 ≤ g i := by
+  have cast : (2:ℤ)^B = ↑((2:ℕ)^B) := by simp
+  induction n generalizing i g with
+  | zero => omega
   | succ n ih =>
-    have ih' := ih (fun j hj => hd j (by omega))
-    have hlt := packN_lt (W := W) (d := d) (n := n) (fun j hj => hd j (by omega))
-    rw [packN_succ, add_comm, mul_comm, Nat.testBit_two_pow_mul_add _ hlt]
-    by_cases hk : k < W * n
-    · have hk' : k < W * (n + 1) := lt_of_lt_of_le hk (Nat.mul_le_mul_left _ (by omega))
-      simp only [hk, ↓reduceIte, ih', decide_true, hk']
-    · simp only [hk, ↓reduceIte]
-      by_cases hk2 : k < W * (n + 1)
-      · have hq : k / W = n := Nat.div_eq_of_lt_le (by rw [mul_comm]; omega)
-          (by rw [mul_comm]; exact hk2)
-        have hr : k % W = k - W * n := by
-          have := Nat.div_add_mod k W; rw [hq] at this; omega
-        rw [decide_eq_true hk2, hq, hr, Bool.true_and]
-      · rw [decide_eq_false hk2, Bool.false_and]
-        apply Nat.testBit_lt_two_pow
-        calc d n < 2 ^ W := hd n (by omega)
-          _ ≤ 2 ^ (k - W * n) := Nat.pow_le_pow_right (by norm_num) (by rw [Nat.mul_succ] at hk2; omega)
+    have pos (j) (hj : j < n+1) : 0 ≤ g j + 2^B := by
+      rw [cast]
+      have := hg j hj
+      omega
+    let rest := pack (B+1) (fun j => g (j+1) + 2^B) n
+    have hr : 0 ≤ rest := by
+      unfold rest
+      rw [pack_eq_sum]
+      exact Finset.sum_nonneg fun j hj => mul_nonneg
+        (pos _ (Nat.succ_lt_succ (Finset.mem_range.mp hj))) (by positivity)
+    have h0 := hg 0 (by omega)
+    have hd : (g 0 + 2^B).toNat < 2^(B+1) := by rw [cast, pow_succ]; omega
+    rw [pack, Int.toNat_add (mul_nonneg (by positivity) hr) (pos _ (by omega)),
+      Int.toNat_mul (by positivity) hr, Int.toNat_pow_of_nonneg (by decide : (0:ℤ) ≤ 2)] at ok
+    change (2^(B+1) * rest.toNat + (g 0 + 2^B).toNat).testBit _ = true at ok
+    rw [Nat.testBit_two_pow_mul_add _ hd] at ok
+    cases i with
+    | zero =>
+      simp only [mul_zero, zero_add, Nat.lt_succ_self, ↓reduceIte] at ok
+      by_contra hn
+      rw [Nat.testBit_lt_two_pow (by rw [cast]; omega)] at ok
+      contradiction
+    | succ i =>
+      rw [Nat.mul_succ, ite_eq_right (by omega), show (B+1)*i+(B+1)+B-(B+1) = (B+1)*i+B by omega] at ok
+      exact ih (g := fun j => g (j+1)) (by omega : i < n)
+        (fun j hj => hg _ (by omega)) ok
 
-theorem packN_add : packN W (fun j => d j + e j) n = packN W d n + packN W e n := by
-  simp only [packN_eq_sum, add_mul, Finset.sum_add_distrib]
-
-theorem packN_mul_left (c : ℕ) : c * packN W d n = packN W (fun j => c * d j) n := by
-  simp only [packN_eq_sum, Finset.mul_sum, mul_assoc]
+/-- Masking the high bits checks all slots at once. A mask of exceptions
+can omit particular slots from the comparison. -/
+theorem signs {B n i mask exempt : ℕ} {g : ℕ → ℤ} {z : ℤ}
+    (hz : z = ∑ j ∈ Finset.range n, g j * 2^((B+1)*j))
+    (hm : (mask : ℤ) = pack (B+1) (fun _ => 2^B) n)
+    (hg : ∀ j < n, (g j).natAbs < 2^B)
+    (ok : ((z + mask).toNat &&& mask) ||| exempt = mask)
+    (hi : i < n) (bit : mask.testBit ((B+1)*i+B) = true)
+    (skip : exempt.testBit ((B+1)*i+B) = false) : 0 ≤ g i := by
+  apply sign_of_bit hi hg
+  have h := congrArg (fun v : ℕ => v.testBit ((B+1)*i+B)) ok
+  simp only [Nat.testBit_lor, Nat.testBit_land, bit, skip, Bool.and_true, Bool.or_false] at h
+  rw [hz, hm, pack_eq_sum, ← Finset.sum_add_distrib] at h
+  simpa only [pack_eq_sum, add_mul] using h
 
 end Cayley.Pack
-
 end

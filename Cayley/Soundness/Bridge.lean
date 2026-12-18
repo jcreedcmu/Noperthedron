@@ -17,6 +17,28 @@ structure PointOK (j f : ℕ) (X : Fin 5 → ℝ) : Prop where
   radial : 0 ≤ X 4 ∧ X 4 ≤ 17/16
   admissible : ∃ a, j = idx a ∧ Wins a (rOf f X) (view (X 0) (X 1))
 
+theorem squash_bound {f : ℕ} {x y : ℝ} (hx : |x| ≤ 1) (hy : |y| ≤ 1) :
+    ∀ i, |squash (faceR f x y) i| ≤ 1 := by
+  have h := faceR_bound f x y hx hy
+  intro i
+  fin_cases i <;> simp [squash,h,abs_div]; linarith [h 2]
+
+theorem PointOK.denom {j f X} (hp : PointOK j f X) :
+    let r := rOf f X
+    1 ≤ cayleyDenom (r 0) (r 1) (r 2) ∧ cayleyDenom (r 0) (r 1) (r 2) ≤ 13 := by
+  intro r
+  have hr (i) : |r i| ≤ 2 := by
+    obtain ⟨h0,h4⟩ := hp.radial
+    simp only [r,rOf,Pi.smul_apply,smul_eq_mul,abs_mul,abs_of_nonneg h0]
+    exact (mul_le_of_le_one_right h0 (squash_bound hp.first hp.second i)).trans (by linarith)
+  have hsq (i) : r i ^ 2 ≤ 2 ^ 2 := by
+    rw [← sq_abs]
+    exact pow_le_pow_left₀ (abs_nonneg _) (hr i) 2
+  unfold cayleyDenom
+  constructor
+  · linarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
+  · linarith [hsq 0, hsq 1, hsq 2]
+
 def Excluded (b : Box) : Prop :=
   ∀ X ∈ b.pts, PointOK b.chart b.face X →
     Blocked (view (X 0) (X 1)) (Qm b.chart (rOf b.face X))
@@ -37,16 +59,12 @@ theorem tree_sound (hd : DomainSound) (hg : GapSound) (t : Checker.Tree)
   | witness i j k a d => exact hg b hb i j k a d h
   | split d l r ihl ihr =>
     simp only [checkTree, Bool.and_eq_true] at h
-    have left := fun inv => ihl _ inv h.1
-    have right := fun inv => ihr _ inv h.2
-    rcases Nat.lt_or_ge d 5 with hd | hd
-    · obtain ⟨hl, hr⟩ := split_inv b hb d hd
-      intro X hX
-      rcases split_cover b hb d hd hX with hx | hx
-      · simpa only [(split_fst b d).1, (split_fst b d).2] using left hl X hx
-      · simpa only [(split_snd b d).1, (split_snd b d).2] using right hr X hx
-    · rw [(split_big b hb d hd).1] at left
-      exact left hb
+    intro X hx
+    obtain ⟨c, branch, hc, hf, inv, hX⟩ := split_cover b hb d hx
+    rw [← hc, ← hf]
+    rcases branch with rfl | rfl
+    · exact ihl _ inv h.1 X hX
+    · exact ihr _ inv h.2 X hX
 
 theorem root_inv (i : ℕ) (hi : i < 12) : Inv (rootBox i) := by
   unfold rootBox

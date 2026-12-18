@@ -37,119 +37,73 @@ theorem getD_map2 (l : List ℤ) (i : ℕ) : (l.map (2 * ·)).getD i 0 = 2 * l.g
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
   cases l[i]? <;> simp
 
-theorem split_fst (b : Box) (d : ℕ) : (b.split d).1.chart = b.chart ∧ (b.split d).1.face = b.face := by
-  unfold Box.split; dsimp only; split_ifs <;> exact ⟨rfl, rfl⟩
-theorem split_snd (b : Box) (d : ℕ) : (b.split d).2.chart = b.chart ∧ (b.split d).2.face = b.face := by
-  unfold Box.split; dsimp only; split_ifs <;> exact ⟨rfl, rfl⟩
-
-theorem split_inv (b : Box) (hb : Inv b) (d : ℕ) (hd : d < 5) :
-    Inv (b.split d).1 ∧ Inv (b.split d).2 := by
-  have h0 := hb.hpos ⟨d, hd⟩
-  have m0 := hb.mag ⟨d, hd⟩
-  simp only at h0 m0
-  have hlc : d < b.c.length := by rw [hb.lenc]; exact hd
-  have hlh : d < b.h.length := by rw [hb.lenh]; exact hd
-  have hK : (2 : ℤ) * 2 ^ (b.K + 1) = 2 * (2 * 2 ^ b.K) := by ring
-  unfold Box.split; dsimp only
+/-- Bisection only needs one geometric argument. If the radius is odd,
+first express the very same box at twice the scale. -/
+theorem split_cover (b : Box) (hb : Inv b) (d : ℕ) {X : Fin 5 → ℝ} (hx : X ∈ b.pts) :
+    ∃ c, (c = (b.split d).1 ∨ c = (b.split d).2) ∧
+      c.chart = b.chart ∧ c.face = b.face ∧ Inv c ∧ X ∈ c.pts := by
+  -- An out-of-range list update leaves the box unchanged.
+  rcases le_or_gt 5 d with hd | hd
+  · have hz : b.h.getD d 0 = 0 := by simp [List.getD_eq_getElem?_getD, hb.lenh, hd]
+    refine ⟨b, Or.inl ?_, rfl, rfl, hb, hx⟩
+    simp only [Box.split, hz, Int.toNat_zero, Nat.zero_mod, ite_true,
+      List.set_eq_of_length_le (l := b.c) (by rw [hb.lenc]; omega : b.c.length ≤ d),
+      List.set_eq_of_length_le (l := b.h) (by rw [hb.lenh]; omega : b.h.length ≤ d)]
+  let D : Fin 5 := ⟨d, hd⟩
+  have half (a : Box) (ha : Inv a) (hX : X ∈ a.pts) (r : ℤ) (hr : 2*r = a.h.getD d 0) :
+      ∃ z, (z = a.c.getD d 0 - r ∨ z = a.c.getD d 0 + r) ∧
+        let c := { a with c := a.c.set d z, h := a.h.set d r }
+        Inv c ∧ X ∈ c.pts := by
+    have h0 := ha.hpos D
+    change 0 ≤ a.h.getD d 0 at h0
+    have hp : 0 ≤ r := by omega
+    have he : |2 ^ a.K * X D - (a.c.getD d 0 : ℝ)| ≤ ((2*r : ℤ) : ℝ) := hr.symm ▸ hX D
+    rw [abs_le, Int.cast_mul, Int.cast_ofNat] at he
+    obtain ⟨z, hz, hz'⟩ : ∃ z : ℤ, (z = a.c.getD d 0 - r ∨ z = a.c.getD d 0 + r) ∧
+        |2 ^ a.K * X D - z| ≤ (r : ℝ) := by
+      rcases le_total (2 ^ a.K * X D) (a.c.getD d 0 : ℝ) with h | h
+      · exact ⟨_, .inl rfl, by rw [Int.cast_sub, abs_le]; constructor <;> linarith⟩
+      · exact ⟨_, .inr rfl, by rw [Int.cast_add, abs_le]; constructor <;> linarith⟩
+    have hm : |z| + |r| ≤ 2 * 2 ^ a.K := by
+      have h := ha.mag D
+      simp only [D, ← hr, abs_mul, abs_two] at h
+      rcases hz with rfl | rfl
+      · linarith [abs_sub (a.c.getD d 0) r]
+      · linarith [abs_add_le (a.c.getD d 0) r]
+    have hc := getD_set_eq a.c d z (by rwa [ha.lenc])
+    have hh := getD_set_eq a.h d r (by rwa [ha.lenh])
+    refine ⟨z, hz, ⟨ha.chart, ha.face, by simp [ha.lenc], by simp [ha.lenh],
+      fun i => ?_, fun i => ?_⟩, fun i => ?_⟩
+    all_goals
+      by_cases hi : i.val = d
+      · obtain rfl : i = D := Fin.ext hi
+        simp only [D, hc, hh]
+        assumption
+      · simp only [getD_set_ne _ _ _ _ hi]
+        first | exact ha.hpos i | exact ha.mag i | exact hX i
+  unfold Box.split
+  dsimp only
   split_ifs with he
-  · have hh : 0 ≤ b.h.getD d 0 / 2 := Int.ediv_nonneg h0 (by norm_num)
-    have h2 : 2 * (b.h.getD d 0 / 2) = b.h.getD d 0 := by omega
-    have a1 := abs_sub (b.c.getD d 0) (b.h.getD d 0 / 2)
-    have a2 := abs_add_le (b.c.getD d 0) (b.h.getD d 0 / 2)
-    rw [abs_of_nonneg hh] at a1 a2
-    rw [abs_of_nonneg h0] at m0
-    refine ⟨⟨hb.chart, hb.face, by simp [hb.lenc], by simp [hb.lenh], fun i => ?_, fun i => ?_⟩,
-      ⟨hb.chart, hb.face, by simp [hb.lenc], by simp [hb.lenh], fun i => ?_, fun i => ?_⟩⟩ <;>
-    by_cases hi : (i : ℕ) = d
-    · rw [hi, getD_set_eq _ _ _ hlh]; exact hh
-    · rw [getD_set_ne _ _ _ _ hi]; exact hb.hpos i
-    · rw [hi, getD_set_eq _ _ _ hlh, getD_set_eq _ _ _ hlc, abs_of_nonneg hh]; linarith
-    · rw [getD_set_ne _ _ _ _ hi, getD_set_ne _ _ _ _ hi]; exact hb.mag i
-    · rw [hi, getD_set_eq _ _ _ hlh]; exact hh
-    · rw [getD_set_ne _ _ _ _ hi]; exact hb.hpos i
-    · rw [hi, getD_set_eq _ _ _ hlh, getD_set_eq _ _ _ hlc, abs_of_nonneg hh]; linarith
-    · rw [getD_set_ne _ _ _ _ hi, getD_set_ne _ _ _ _ hi]; exact hb.mag i
-  · have a1 := abs_sub (2 * b.c.getD d 0) (b.h.getD d 0)
-    have a2 := abs_add_le (2 * b.c.getD d 0) (b.h.getD d 0)
-    rw [abs_mul, abs_two] at a1 a2
-    refine ⟨⟨hb.chart, hb.face, by simp [hb.lenc], by simp [hb.lenh], fun i => ?_, fun i => ?_⟩,
-      ⟨hb.chart, hb.face, by simp [hb.lenc], by simp [hb.lenh], fun i => ?_, fun i => ?_⟩⟩ <;>
-    by_cases hi : (i : ℕ) = d
-    · rw [hi, getD_set_eq _ _ _ (by simp [hb.lenh]; exact hd)]; exact h0
-    · rw [getD_set_ne _ _ _ _ hi, getD_map2]; have := hb.hpos i; omega
-    · rw [hi, getD_set_eq _ _ _ (by simp [hb.lenc]; exact hd),
-        getD_set_eq _ _ _ (by simp [hb.lenh]; exact hd), hK]; linarith
-    · rw [getD_set_ne _ _ _ _ hi, getD_set_ne _ _ _ _ hi, getD_map2, getD_map2, abs_mul, abs_mul,
-        abs_two, hK]; linarith [hb.mag i]
-    · rw [hi, getD_set_eq _ _ _ (by simp [hb.lenh]; exact hd)]; exact h0
-    · rw [getD_set_ne _ _ _ _ hi, getD_map2]; have := hb.hpos i; omega
-    · rw [hi, getD_set_eq _ _ _ (by simp [hb.lenc]; exact hd),
-        getD_set_eq _ _ _ (by simp [hb.lenh]; exact hd), hK]; linarith
-    · rw [getD_set_ne _ _ _ _ hi, getD_set_ne _ _ _ _ hi, getD_map2, getD_map2, abs_mul, abs_mul,
-        abs_two, hK]; linarith [hb.mag i]
-
-/-- Every point of a box is a point of one of its two halves. -/
-theorem split_cover (b : Box) (hb : Inv b) (d : ℕ) (hd : d < 5) {X : Fin 5 → ℝ}
-    (hX : X ∈ b.pts) : X ∈ (b.split d).1.pts ∨ X ∈ (b.split d).2.pts := by
-  set D : Fin 5 := ⟨d, hd⟩
-  have hlc : d < b.c.length := by rw [hb.lenc]; exact hd
-  have hlh : d < b.h.length := by rw [hb.lenh]; exact hd
-  have hlc2 : d < (b.c.map (2 * ·)).length := by simp [hb.lenc]; exact hd
-  have hlh2 : d < (b.h.map (2 * ·)).length := by simp [hb.lenh]; exact hd
-  have hD : |2 ^ b.K * X D - (b.c.getD d 0 : ℝ)| ≤ (b.h.getD d 0 : ℝ) := hX D
-  rw [abs_le] at hD
-  -- membership in a half: the coordinates other than `d`, and coordinate `d`
-  have key : ∀ b' : Box,
-      (∀ i : Fin 5, (i : ℕ) ≠ d → |2 ^ b'.K * X i - (b'.c.getD i 0 : ℝ)| ≤ (b'.h.getD i 0 : ℝ)) →
-      |2 ^ b'.K * X D - (b'.c.getD d 0 : ℝ)| ≤ (b'.h.getD d 0 : ℝ) → X ∈ b'.pts := by
-    intro b' h1 h2 i
-    by_cases hi : (i : ℕ) = d
-    · obtain rfl : i = D := Fin.ext hi
-      exact h2
-    · exact h1 i hi
-  by_cases hneg : 2 ^ b.K * X D ≤ (b.c.getD d 0 : ℝ)
-  all_goals
-    unfold Box.split; dsimp only
-    split_ifs with he
-    · have h2 : ((b.h.getD d 0 / 2 : ℤ) : ℝ) * 2 = b.h.getD d 0 := by
-        have : b.h.getD d 0 % 2 = 0 := by have := hb.hpos D; simp only [D] at this; omega
-        exact_mod_cast Int.ediv_mul_cancel (Int.dvd_of_emod_eq_zero this)
-      first
-        | left
-          refine key _ (fun i hi => ?_) ?_
-          · simp only [getD_set_ne _ _ _ _ hi]; exact hX i
-          · simp only [getD_set_eq _ _ _ hlc, getD_set_eq _ _ _ hlh]
-            push_cast; rw [abs_le]; constructor <;> linarith
-        | right
-          refine key _ (fun i hi => ?_) ?_
-          · simp only [getD_set_ne _ _ _ _ hi]; exact hX i
-          · simp only [getD_set_eq _ _ _ hlc, getD_set_eq _ _ _ hlh]
-            push_cast; rw [abs_le]; constructor <;> linarith
-    · first
-        | left
-          refine key _ (fun i hi => ?_) ?_
-          · simp only [getD_set_ne _ _ _ _ hi, getD_map2]
-            have := abs_le.1 (hX i)
-            push_cast; rw [pow_succ, abs_le]; constructor <;> linarith
-          · simp only [getD_set_eq _ _ _ hlc2, getD_set_eq _ _ _ hlh2]
-            push_cast; rw [pow_succ, abs_le]; constructor <;> linarith
-        | right
-          refine key _ (fun i hi => ?_) ?_
-          · simp only [getD_set_ne _ _ _ _ hi, getD_map2]
-            have := abs_le.1 (hX i)
-            push_cast; rw [pow_succ, abs_le]; constructor <;> linarith
-          · simp only [getD_set_eq _ _ _ hlc2, getD_set_eq _ _ _ hlh2]
-            push_cast; rw [pow_succ, abs_le]; constructor <;> linarith
-
-theorem split_big (b : Box) (hb : Inv b) (d : ℕ) (hd : 5 ≤ d) :
-    (b.split d).1 = b ∧ (b.split d).2 = b := by
-  have hh : b.h.getD d 0 = 0 := by
-    simp [List.getD_eq_getElem?_getD, hb.lenh, hd]
-  have hc : ∀ x : ℤ, b.c.set d x = b.c := fun x => List.set_eq_of_length_le (by rw [hb.lenc]; exact hd)
-  have hh' : ∀ x : ℤ, b.h.set d x = b.h := fun x => List.set_eq_of_length_le (by rw [hb.lenh]; exact hd)
-  unfold Box.split; dsimp only
-  rw [hh]
-  simp [hc, hh']
+  · have h0 : 0 ≤ b.h.getD d 0 := hb.hpos D
+    obtain ⟨z, hz, hc⟩ := half b hb hx (b.h.getD d 0 / 2) (by omega)
+    rcases hz with rfl | rfl
+    · exact ⟨_, .inl rfl, rfl, rfl, hc⟩
+    · exact ⟨_, .inr rfl, rfl, rfl, hc⟩
+  · let a := { b with K := b.K + 1, c := b.c.map (2 * ·), h := b.h.map (2 * ·) }
+    have ha : Inv a := by
+      refine ⟨hb.chart, hb.face, by simp [a,hb.lenc], by simp [a,hb.lenh], fun i => ?_, fun i => ?_⟩
+      · simp only [a, getD_map2]; have := hb.hpos i; omega
+      · simp only [a, getD_map2, abs_mul, abs_two, pow_succ]
+        linarith [hb.mag i]
+    have hX : X ∈ a.pts := by
+      intro i
+      simp only [a, getD_map2, pow_succ, Int.cast_mul, Int.cast_ofNat, abs_le]
+      constructor <;> linarith [abs_le.mp (hx i)]
+    obtain ⟨z, hz, hc⟩ := half a ha hX (b.h.getD d 0) (by simp only [a, getD_map2])
+    simp only [a, getD_map2] at hz
+    rcases hz with rfl | rfl
+    · exact ⟨_, .inl rfl, rfl, rfl, hc⟩
+    · exact ⟨_, .inr rfl, rfl, rfl, hc⟩
 
 /-- Every vector with `|rᵢ| ≤ R` is `ρ c` for `c` on a face of the unit cube. -/
 theorem exists_face (r : Fin 3 → ℝ) (R : ℝ) (hR : ∀ i, |r i| ≤ R) :

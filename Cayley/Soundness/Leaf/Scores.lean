@@ -28,22 +28,18 @@ theorem scores {a : Normal} {p : Bool} (ok : supports a p = true) :
     a.top < 90 ∧ (a.err:ℝ) < a.score ∧ ∀ t < 90, (p = true → t ≠ a.top) →
     units a (vR t) ≤ a.score - (if p then 2*(a.err:ℝ) else 0) := by
   simp only [supports,Bool.and_eq_true,Nat.blt_eq,decide_eq_true_eq,Nat.beq_eq] at ok
-  obtain ⟨⟨⟨⟨htop,hpos⟩,h1⟩,h2⟩,hm⟩ := ok
+  obtain ⟨⟨⟨htop,hpos⟩,hs⟩,hm⟩ := ok
   refine ⟨htop, by exact_mod_cast hpos, ?_⟩
   intro t ht hn
-  have h := congrArg (fun x : ℕ => x.testBit (320*t+319)) hm
-  have ex : (if p then Nat.shiftLeft 1 (320*a.top+319) else 0).testBit (320*t+319) = false := by
+  have ex : (if p then Nat.shiftLeft 1 (128*a.top+127) else 0).testBit (128*t+127) = false := by
     split
     · have ne := Ne.symm (hn ‹_›)
       change (1 <<< _ : ℕ).testBit _ = _
       simp [Nat.shiftLeft_eq, ne]
     · simp
-  change ((_ &&& signT) ||| _ : ℕ).testBit _ = _ at h
-  simp only [Nat.testBit_lor, Nat.testBit_land, ex, testBit_signT ht, Bool.and_true,
-    Bool.or_false] at h
   let q := a.score - (if p then 2*a.err else 0)
-  have hb := quick_bit q a.x a.y a.z h1 h2 ht h
-  simp only [sub_nonneg,q] at hb
+  have hb := quick_bit q a.x a.y a.z hs hm ht ex
+  unfold q at hb
   rw [units_table]
   split_ifs at hb ⊢ <;> exact_mod_cast hb
 

@@ -10,7 +10,7 @@ open Cayley.Checker Matrix
 open scoped Matrix
 
 /-- A support calculation for one interval. -/
-private theorem lower (m u c h : ℝ) (hu : |u-c| ≤ h) :
+theorem lower (m u c h : ℝ) (hu : |u-c| ≤ h) :
     m * c - |m| * h ≤ m * u := by
   have h1 := mul_le_mul_of_nonneg_left hu (abs_nonneg m)
   rw [← abs_mul] at h1

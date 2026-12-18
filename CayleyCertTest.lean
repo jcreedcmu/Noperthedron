@@ -56,6 +56,23 @@ private def signedTest (b : Cayley.Checker.Box) (code : Nat) :=
 section
 open Cayley.Checker
 
+-- Several vertices share the maximum height. Exempting just one of
+-- them cannot give the strict margin required for a contact.
+#guard supports ⟨0,0,0,1⟩ false && supports ⟨3,0,0,-1⟩ false
+#guard !supports ⟨0,0,0,1⟩ true && !supports ⟨1,0,0,1⟩ false
+#guard !supports ⟨0,0,0,2^46⟩ false  -- too large for a signed slot
+
+-- Compare the closed-form minimum with all eight lifted corners on
+-- every face, including an interval that reaches zero radius.
+#guard (List.range 6).all fun f => [2, 5].all fun r =>
+  let b : Box := ⟨0,f,3,[0,0,-4,3,r],[0,0,2,1,2]⟩
+  let t : Cayley.Q4 Int := ⟨3,-2,5,-7⟩
+  let scores := (List.range 8).map fun i =>
+    let p := liftFace f 8 (if i%2 == 0 then -6 else -2) (if i/2%2 == 0 then 2 else 4)
+      8 (if i < 4 then r-2 else r+2)
+    t.dot ⟨p.w,p.x,p.y,p.z⟩
+  scores.min? == some (poseMin b t)
+
 -- At r = (x,0,1/2) the xx numerator is 3/4 + x². Both endpoints
 -- pass separately, but the mixed pair contributes 3/4 - 1.
 private def lineBox (c h : Int) : Box := ⟨0,4,0,[0,0,c,0,1],[0,0,h,0,0]⟩

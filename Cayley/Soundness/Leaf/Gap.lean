@@ -8,28 +8,6 @@ namespace Cayley.Projective
 open Cayley.Checker Noperthedron Matrix
 open scoped Matrix
 
-theorem squash_bound {f : ℕ} {x y : ℝ} (hx : |x| ≤ 1) (hy : |y| ≤ 1) :
-    ∀ i, |squash (faceR f x y) i| ≤ 1 := by
-  have h := faceR_bound f x y hx hy
-  intro i
-  fin_cases i <;> simp [squash,h,abs_div]; linarith [h 2]
-
-theorem PointOK.denom {j f X} (hp : PointOK j f X) :
-    let r := rOf f X
-    1 ≤ cayleyDenom (r 0) (r 1) (r 2) ∧ cayleyDenom (r 0) (r 1) (r 2) ≤ 13 := by
-  intro r
-  have hr (i) : |r i| ≤ 2 := by
-    obtain ⟨h0,h4⟩ := hp.radial
-    simp only [r,rOf,Pi.smul_apply,smul_eq_mul,abs_mul,abs_of_nonneg h0]
-    exact (mul_le_of_le_one_right h0 (squash_bound hp.first hp.second i)).trans (by linarith)
-  have hsq (i) : r i ^ 2 ≤ 2 ^ 2 := by
-    rw [← sq_abs]
-    exact pow_le_pow_left₀ (abs_nonneg _) (hr i) 2
-  unfold cayleyDenom
-  constructor
-  · linarith [sq_nonneg (r 0), sq_nonneg (r 1), sq_nonneg (r 2)]
-  · linarith [hsq 0, hsq 1, hsq 2]
-
 /-- The ordinary test covers both the error on the rotated point and that on an outer vertex. -/
 theorem ordinary {b : Box} {a : Normal} {S : ℤ × ℤ × ℤ} {t : Fin 5 → ℝ}
     (hp : PointOK b.chart b.face (kpt b t)) {x : V} (he : ∀ l, |(x - sR S) l| ≤ 1/2^60)

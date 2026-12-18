@@ -86,12 +86,6 @@ theorem diagonal {b : Box} {S : ℤ × ℤ × ℤ} {pair : Bool} {a : Normal} (h
 end
 end Cayley.Polar
 
-namespace Cayley
-
-theorem p2_cast (k : ℕ) : ((Checker.p2 k : ℤ) : ℝ) = 2 ^ k := by simp [Checker.p2]
-
-end Cayley
-
 namespace Cayley.Projective
 open Cayley.Checker Noperthedron Matrix
 open scoped Matrix

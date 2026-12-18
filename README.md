@@ -74,10 +74,11 @@ the error bound scales with the radius near exact alignment.
    a convex combination of those corners, so the pairwise
    inequalities imply separation throughout the box.
    [Orbit.lean](Cayley/Checker/Orbit.lean)
-   checks a competing symmetry at the 32 corners of a five-dimensional box.
+   checks a competing symmetry at the four corners of the viewing rectangle.
+   At each corner it minimizes the score over the rotation box.
    [Tree.lean](Cayley/Checker/Tree.lean) defines what it means for a box to have an
    accepted tree. [Prove.lean](CayleyKernel/Prove.lean) asks the kernel to check
-   subtrees of at most 16 leaves by reflexivity, then combines the results using
+   subtrees of at most four leaves by reflexivity, then combines the results using
    `certified_split`.
 4. **Connect the checks to the geometry.** The [soundness proof](Cayley/Soundness/)
    bounds the errors in the [integer tables](Cayley/Soundness/Tables/), verifies
@@ -123,11 +124,13 @@ The final module prints the axioms of the theorem.
 
 ### Build performance
 
-A clean `lake build` took **1 min 56 s** on a 16-core machine with Lean 4.36.0
-and the default 16 threads. The run started with an empty project build
-directory and reused compiled dependencies. It included compiling the search,
-finding witnesses, proving soundness and kernel-checking all 12 roots.
-Peak memory was **3.41 GiB**, measured by sampling the sum of Linux
+A clean `lake build` took **1 min 23 s** with Lean 4.37.0 and 16 CPUs.
+The run started with an empty project build directory and reused compiled
+dependencies. It included compiling the search, finding witnesses, proving
+soundness and kernel-checking all 12 roots.
+
+An earlier build with Lean 4.36.0 took 1 min 56 s on a 16-core machine.
+Its peak memory was **3.41 GiB**, measured by sampling the sum of Linux
 proportional set sizes across build processes every three seconds.
 
 ### Build options

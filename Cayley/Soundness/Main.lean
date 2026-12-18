@@ -1,6 +1,7 @@
 module
 
 public import Cayley.Soundness.Leaf.Domain
+public import Cayley.Soundness.Leaf.Gap
 
 @[expose] public section
 
