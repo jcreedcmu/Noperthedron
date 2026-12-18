@@ -55,3 +55,14 @@ buildType = "release"
 name = "CayleySearch"
 precompileModules = true
 buildType = "release"
+
+# The Comparator challenge and solution, for the Palomar registry; see comparator.json.
+# `Challenge.lean` repeats the definitions of `Noperthedron.MainTheorem`, so it cannot be
+# imported together with the other libraries. `checkdecls` (run by the blueprint CI)
+# imports the `roots` of every library, so this library has no roots; its `globs` still
+# make the two modules buildable (`lake build Challenge`). Not a default target: the
+# challenge contains `sorry`, and the solution needs the whole kernel proof.
+[[lean_lib]]
+name = "Palomar"
+roots = []
+globs = ["Challenge", "Solution"]

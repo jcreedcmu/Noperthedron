@@ -31,7 +31,9 @@ polyhedron lacks the Rupert property and thus establishes the existence result.
 [Challenge.lean](Challenge.lean) repeats those definitions verbatim and states both
 results with `sorry`, in the challenge/solution form used by
 [Comparator](https://github.com/leanprover/comparator); CI checks that the two
-files agree.
+files agree. [Solution.lean](Solution.lean) proves them from `CayleyKernel.Main`, and
+`lake comparator` (configured by [comparator.json](comparator.json)) checks that the
+solution proves exactly the challenge's statements using only the standard axioms.
 
 After building the project, you can check both statements in Lean.
 
