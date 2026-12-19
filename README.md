@@ -23,17 +23,11 @@ An earlier proof that follows [SY25] closely is preserved at the tag
 ## Statement
 
 [Noperthedron/MainTheorem.lean](Noperthedron/MainTheorem.lean) defines the Rupert
-property, the existence statement, and the vertices of the Noperthedron, using
-only Mathlib imports. A polyhedron has the Rupert property if the projection of
-one rotated copy can be translated strictly inside the projection of another.
-[CayleyKernel/Main.lean](CayleyKernel/Main.lean) proves that this particular
-polyhedron lacks the Rupert property and thus establishes the existence result.
-[Challenge.lean](Challenge.lean) repeats those definitions verbatim and states both
-results with `sorry`, in the challenge/solution form used by
+property and the Noperthedron using only Mathlib imports.
+[Challenge.lean](Challenge.lean) repeats those definitions verbatim
+and states our desired results in the form required by
 [Comparator](https://github.com/leanprover/comparator); CI checks that the two
-files agree. [Solution.lean](Solution.lean) proves them from `CayleyKernel.Main`, and
-`lake comparator` (configured by [comparator.json](comparator.json)) checks that the
-solution proves exactly the challenge's statements using only the standard axioms.
+files agree. [Solution.lean](Solution.lean) proves those results.
 
 ## How the proof fits together
 
