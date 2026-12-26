@@ -80,10 +80,22 @@ private def alongX : Normal := ⟨0,1,0,0⟩
 #guard polar (polarData (lineBox (-1) 0) (2^88,0,0) false) alongX
 #guard polar (polarData (lineBox 1 0) (2^88,0,0) false) alongX
 #guard !polar (polarData (lineBox 0 1) (2^88,0,0) false) alongX
+
+-- Opposite pairs (1,2) and (0,3) share a weight. The first is
+-- negative, but their sum and every other coefficient are positive.
+private def rect : Box := ⟨0,4,2,[0,0,-2,1,4],[0,0,1,3,0]⟩
+private def rectPoint : Int × Int × Int := (-3*2^80,-5*2^80,-3*2^80)
+#guard gapScore Int.sub id alongX (polarImage Int.sub id 0 rectPoint false
+  (liftFace 4 4 (-1) (-2) 4 4) (liftFace 4 4 (-3) 4 4 4)) < 0
+#guard polar (polarData rect rectPoint false) alongX
+
 -- A contact at zero radius has exactly zero displacement and margin.
 #guard polar (polarData {lineBox 0 1 with c := [0,0,0,0,0]} (2^88,0,0) true) alongX
--- Even a positive value must fit the signed slot bound.
+-- Check the limits of the uniform bound even for positive values.
 #guard !polar (polarData (lineBox 1 0) (2^288,0,0) false) alongX
+#guard polar (polarData {rect with K := 16} (2^88,0,0) false) alongX
+#guard !polar (polarData {rect with K := 17} (2^88,0,0) false) alongX
+#guard !polar (polarData rect rectPoint false) ⟨0,2^46+1,0,0⟩
 end
 
 -- Every token kind, both signs, mixed whitespace and the exact root count.

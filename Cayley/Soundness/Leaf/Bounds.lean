@@ -11,18 +11,63 @@ noncomputable section
 
 def weights (t : ℝ) := ((1-t)/2,(1+t)/2)
 
-theorem cube_nonneg {F : Lift ℝ → ℝ} (hf : Linear F) {x y r : ℝ}
-    (hx : |x| ≤ 1) (hy : |y| ≤ 1) (hr : |r| ≤ 1) {p : ℕ → Lift ℝ}
-    (hp : ∀ i < 8, 0 ≤ F (p i)) :
-    0 ≤ F (cube (weights x) (weights y) (weights r) p) := by
-  have step (t : ℝ) (ht : |t| ≤ 1) (u v : Lift ℝ) (hu : 0 ≤ F u) (hv : 0 ≤ F v) :
-      0 ≤ F (mix (weights t) u v) := by
-    rw [hf]
+/-- Product of endpoint weights of total degree n with k upper endpoints. -/
+def factor (a : ℝ × ℝ) (n k : ℕ) := a.1^(n-k) * a.2^k
+
+def cornerWeight (a b c : ℝ × ℝ) (i : ℕ) :=
+  factor a 1 (i%2) * factor b 1 (i/2%2) * factor c 1 (i/4%2)
+
+def slotWeight (a b c : ℝ × ℝ) (k : ℕ) :=
+  factor a 2 (k%3) * factor b 2 (k/3%3) * factor c 2 (k/9%3)
+
+theorem cube_eval {F : Lift ℝ → ℝ} (hf : Linear F) (a b c : ℝ × ℝ) (p : ℕ → Lift ℝ) :
+    F (cube a b c p) = ∑ i ∈ Finset.range 8, F (p i) * cornerWeight a b c i := by
+  unfold Linear at hf
+  norm_num [cube,hf,Finset.sum_range_succ,cornerWeight,factor]
+  ring
+
+/-- All corner pairs in a slot have exactly the same real weight. -/
+theorem weight_mul (a b c : ℝ × ℝ) {i j : ℕ} (hi : i < 8) (hj : j < 8) :
+    cornerWeight a b c i * cornerWeight a b c j = slotWeight a b c (code i + code j) := by
+  have digits : ∀ i < 8, ∀ j < 8,
+      (code i + code j)%3 = i%2 + j%2 ∧
+      (code i + code j)/3%3 = i/2%2 + j/2%2 ∧
+      (code i + code j)/9%3 = i/4%2 + j/4%2 := by decide
+  have mul (x : ℝ × ℝ) (s t : ℕ) :
+      factor x 2 (s%2 + t%2) = factor x 1 (s%2) * factor x 1 (t%2) := by
+    unfold factor
+    rw [show 2 - (s%2 + t%2) = (1 - s%2) + (1 - t%2) by omega,pow_add,pow_add]
+    ring
+  obtain ⟨hx,hy,hz⟩ := digits i hi j hj
+  rw [slotWeight,hx,hy,hz,mul,mul,mul,cornerWeight,cornerWeight]
+  ring
+
+theorem slotWeight_nonneg {x y r : ℝ} (hx : |x| ≤ 1) (hy : |y| ≤ 1) (hr : |r| ≤ 1) (k : ℕ) :
+    0 ≤ slotWeight (weights x) (weights y) (weights r) k := by
+  have h (t : ℝ) (ht : |t| ≤ 1) (j : ℕ) : 0 ≤ factor (weights t) 2 j := by
     rw [abs_le] at ht
-    exact add_nonneg (mul_nonneg (by simp [weights]; linarith) hu)
-      (mul_nonneg (by simp [weights]; linarith) hv)
-  unfold cube
-  apply step _ hy <;> apply step _ hx <;> apply step _ hr <;> exact hp _ (by decide)
+    exact mul_nonneg (pow_nonneg (by simp [weights]; linarith) _)
+      (pow_nonneg (by simp [weights]; linarith) _)
+  exact mul_nonneg (mul_nonneg (h _ hx _) (h _ hy _)) (h _ hr _)
+
+theorem cube_nonneg (m : Form) {x y r : ℝ} (hx : |x| ≤ 1) (hy : |y| ≤ 1) (hr : |r| ≤ 1)
+    (p : ℕ → Lift ℝ) (hp : ∀ k < 27, 0 ≤ coeff (fun i j => m.eval (p i) (p j)) k) :
+    let q := cube (weights x) (weights y) (weights r) p
+    0 ≤ m.eval q q := by
+  let w := slotWeight (weights x) (weights y) (weights r)
+  have h : 0 ≤ ∑ k ∈ Finset.range 27, coeff (fun i j => m.eval (p i) (p j)) k * w k :=
+    Finset.sum_nonneg fun k hk => mul_nonneg (hp k (Finset.mem_range.mp hk))
+      (slotWeight_nonneg hx hy hr k)
+  rw [← regroup] at h
+  intro q
+  refine h.trans (le_of_eq ?_)
+  unfold q
+  rw [cube_eval (left _ _)]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [cube_eval (right _ _),Finset.sum_mul]
+  refine Finset.sum_congr rfl fun j hj => ?_
+  rw [mul_assoc,mul_comm (cornerWeight _ _ _ j),weight_mul _ _ _ (Finset.mem_range.mp hi)
+    (Finset.mem_range.mp hj)]
 
 def realV (p : Lift ℤ) : Lift ℝ := ⟨p.w,p.x,p.y,p.z,p.r⟩
 
@@ -67,12 +112,10 @@ theorem diagonal {b : Box} {S : ℤ × ℤ × ℤ} {pair : Bool} {a : Normal} (h
   let q := cube (weights (t 2)) (weights (t 3)) (weights (t 4)) (fun i => realV (vertex b i))
   let A := Form.mk b.chart S pair a
   have h : 0 ≤ A.eval q q := by
-    apply cube_nonneg (left _ _) (ht 2) (ht 3) (ht 4)
-    intro i hi
-    apply cube_nonneg (right _ _) (ht 2) (ht 3) (ht 4)
-    intro j hj
-    rw [← cast_eval]
-    exact_mod_cast entries hb ok i j hi hj
+    apply cube_nonneg A (ht 2) (ht 3) (ht 4)
+    intro k hk
+    have h := Int.cast_nonneg (R := ℝ) (entries hb ok k hk)
+    simpa only [coeff,entry,Int.cast_sum,Int.cast_ite,Int.cast_zero,cast_eval] using h
   unfold q at h
   rw [real_cube] at h
   have hl := left (R := ℝ) A

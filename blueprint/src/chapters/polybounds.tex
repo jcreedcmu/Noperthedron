@@ -38,7 +38,7 @@ once and uses the resulting vector for both dot products.
 
 \begin{lemma}[Corner interpolation]
 \label{lem:lift_cube}
-\lean{Cayley.Polar.cube, Cayley.Polar.real_cube, Cayley.Polar.cube_nonneg}
+\lean{Cayley.Polar.cube, Cayley.Polar.real_cube, Cayley.Polar.cube_eval}
 \leanok
 \uses{def:polar_gap}
 Every lifted point in the box is a convex combination of the eight
@@ -53,45 +53,57 @@ $\rho$ with an affine function of the face coordinates, so the
 interpolation recovers the exact lift.
 \end{proof}
 
-\begin{lemma}[Packed corner pairs]
+\begin{lemma}[Packed Bernstein coefficients]
 \label{lem:polar_packed}
-\lean{Cayley.Checker.grid, Cayley.Checker.polarData, Cayley.Checker.polar, Cayley.Polar.packed, Cayley.Polar.vertex_bound, Cayley.Polar.eval_bound, Cayley.Pack.sign_of_bit, Cayley.Pack.signs, Cayley.Polar.entries}
+\lean{Cayley.Checker.grid, Cayley.Checker.polarData, Cayley.Checker.polar, Cayley.Polar.code, Cayley.Polar.coeff, Cayley.Polar.regroup, Cayley.Polar.packed, Cayley.Polar.vertex_bound, Cayley.Polar.eval_bound, Cayley.Polar.entry_bound, Cayley.Polar.coeff_bound, Cayley.Pack.sign_of_bit, Cayley.Pack.signs, Cayley.Polar.entries}
 \leanok
 \uses{def:polar_gap}
-If the integer test passes, $A(p_i,p_j)\ge0$ for every pair of corners.
+Write $e(i)=i_0+3i_1+9i_2$ where $i=i_0+2i_1+4i_2$ has binary
+digits $i_0,i_1,i_2$. If the integer test passes, then
+\[
+ C_k=\sum_{e(i)+e(j)=k} A(p_i,p_j)\ge0 \qquad (0\le k<27).
+\]
 \end{lemma}
 \begin{proof}
 \leanok
 For a box with denominator $U=2^K$, write $v_i=2U^2p_i$ so that
 the lifted corners have integer entries. With $T=2^{288}$, bilinearity gives
 \[
- A\left(\sum_{i=0}^7 T^i v_i,\sum_{j=0}^7 T^{8j}v_j\right)
- =\sum_{i,j=0}^7 A(v_i,v_j)T^{i+8j}.
+ A\left(\sum_{i=0}^7 T^{e(i)}v_i,\sum_{j=0}^7 T^{e(j)}v_j\right)
+ =(2U^2)^2\sum_{k=0}^{26} C_k T^k.
 \]
-Each coordinate of $v_i$ has magnitude at most $8U^2$. Substitute this
-bound for each input coordinate, take absolute values of constants, and
-replace subtraction by addition. By the triangle inequality the result
-bounds $|A(v_i,v_j)|$ for every pair. The checker requires this bound
-to be strictly less than $T/2$. Thus adding $T/2$ in each slot produces digits in $[0,T)$
-without carries. The top bit of a digit is set precisely when its original
-entry was nonnegative. A single mask checks all 64 bits.
+Each coordinate of $v_i$ has magnitude at most $8U^2$. The checker requires
+$K\le16$, point coordinates of magnitude at most $2^{88}$, a normal
+of one-norm at most $2^{46}$ and an outer score of magnitude at most
+$2^{127}$, all in integer units. Substituting these bounds, taking
+absolute values of constants and replacing subtraction by addition gives
+$|A(v_i,v_j)|\le 2^{280}$ in both charts and both contact cases.
+Even summing all 64 terms gives a magnitude at most $2^{286}<T/2$.
+Thus adding $T/2$ in each slot produces digits in $[0,T)$ without
+carries. A single mask checks all 27 high bits, each of which records
+the nonnegativity of its coefficient.
 \end{proof}
 
-\begin{theorem}[Copositivity certificate]
+\begin{theorem}[Nonnegativity on the box]
 \label{thm:polar_bound}
-\lean{Cayley.Polar.diagonal, Cayley.Projective.gap_bound}
+\lean{Cayley.Polar.weight_mul, Cayley.Polar.slotWeight_nonneg, Cayley.Polar.cube_nonneg, Cayley.Polar.diagonal, Cayley.Projective.gap_bound}
 \leanok
 \uses{lem:lift_cube, lem:polar_packed}
 A passing test implies $g(p)\ge0$ throughout the box.
 \end{theorem}
 \begin{proof}
 \leanok
-Write $p=\sum_i\lambda_i p_i$ by Lemma~\ref{lem:lift_cube}. Then
+Write $p=\sum_i\lambda_i p_i$ by Lemma~\ref{lem:lift_cube}.
+Let $a_d,b_d$ be the lower and upper endpoint weights for variable
+$d\in\{0,1,2\}$. The ternary digits $k_d$ of $k=e(i)+e(j)$ are
+$i_d+j_d$, since there is no carry. Thus every pair in slot $k$ has
+the same nonnegative weight
 \[
- g(p)=\sum_{i,j}\lambda_i\lambda_j A(p_i,p_j)\ge0.
+ \lambda_i\lambda_j=W_k=\prod_{d=0}^2 a_d^{2-k_d} b_d^{k_d}.
 \]
-In fact the matrix of corner pairs is copositive, meaning that its
-quadratic form is nonnegative for all nonnegative weights. Entrywise
-nonnegativity suffices here. This stronger condition can reject some
-nonnegative quadratics, but every witness in the certificate passes.
+Grouping the bilinear expansion by slot gives
+\[
+ g(p)=\sum_{i,j}\lambda_i\lambda_j A(p_i,p_j)
+     =\sum_{k=0}^{26} W_k C_k\ge0.
+\]
 \end{proof}

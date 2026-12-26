@@ -8,7 +8,7 @@ public import Cayley.Soundness.Tree
 /-!
 # Two uses of the same eight-corner interpolation
 
-With positional weights, bilinearity packs all 64 evaluations into one integer.
+With positional weights, bilinearity packs 27 coefficients into one integer.
 With nonnegative real weights, it proves the diagonal inequality everywhere.
 -/
 namespace Cayley.Polar
@@ -71,39 +71,53 @@ def edge (b : Box) (i bit : ℕ) : ℤ :=
 def vertex (b : Box) (i : ℕ) : Lift ℤ :=
   liftFace b.face (p2 b.K) (edge b 2 i) (edge b 3 (i/2)) (p2 b.K) (edge b 4 (i/4))
 
+/-- Encode the three corner bits as ternary digits. In a product of two
+corner weights the digits add without a carry. -/
+def code (i : ℕ) := i%2 + 3*(i/2%2) + 9*(i/4%2)
+
+theorem code_lt : ∀ i < 8, code i ≤ 13 := by decide
+
 theorem grid_cube (b : Box) (t : ℤ) :
-    grid b t = cube (1,t) (1,t*t) (1,t*t*(t*t)) (vertex b) := by
+    grid b t = cube (1,t) (1,t^3) (1,t^9) (vertex b) := by
   norm_num [cube,vertex,edge,grid,axis,mix_rad,mix_dir]
   congr 1 <;> ring
 
 theorem grid_eval {F : Lift ℤ → ℤ} (h : Linear F) (b : Box) (t : ℤ) :
-    F (grid b t) = ∑ i ∈ Finset.range 8, F (vertex b i) * t^i := by
+    F (grid b t) = ∑ i ∈ Finset.range 8, F (vertex b i) * t^(code i) := by
   rw [grid_cube]
   unfold Linear at h
-  simp only [cube,h,Finset.sum_range_succ,Finset.sum_range_zero]
+  norm_num [cube,h,Finset.sum_range_succ,code]
   ring
 
-theorem blocks (n : ℕ) (g : ℕ → ℤ) :
-    ∑ k ∈ Finset.range (8*n), g k =
-      ∑ j ∈ Finset.range n, ∑ i ∈ Finset.range 8, g (8*j+i) := by
-  induction n with
-  | zero => simp
-  | succ n ih => rw [Nat.mul_succ,Finset.sum_range_add,ih,Finset.sum_range_succ _ n]
+/-- The unnormalized Bernstein coefficient in slot k. -/
+def coeff (f : ℕ → ℕ → R) (k : ℕ) :=
+  ∑ i ∈ Finset.range 8, ∑ j ∈ Finset.range 8, if code i + code j = k then f i j else 0
 
-def entry (b : Box) (m : Form) (k : ℕ) :=
-  m.eval (vertex b (k%8)) (vertex b (k/8))
+/-- Use the same grouping for positional weights and interpolation weights. -/
+theorem regroup (f : ℕ → ℕ → R) (w : ℕ → R) :
+    (∑ i ∈ Finset.range 8, ∑ j ∈ Finset.range 8, f i j * w (code i + code j)) =
+    ∑ k ∈ Finset.range 27, coeff f k * w k := by
+  simp only [coeff, Finset.sum_mul, ite_mul, zero_mul]
+  rw [Finset.sum_comm (s := Finset.range 27)]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [Finset.sum_comm (s := Finset.range 27)]
+  refine Finset.sum_congr rfl fun j hj => ?_
+  have h : code i + code j < 27 := by
+    have := code_lt i (Finset.mem_range.mp hi)
+    have := code_lt j (Finset.mem_range.mp hj)
+    omega
+  simp [Finset.sum_ite_eq, h]
+
+def entry (b : Box) (m : Form) (i j : ℕ) := m.eval (vertex b i) (vertex b j)
 
 theorem packed (b : Box) (m : Form) :
-    m.eval (grid b (p2 PW)) (grid b (p2 (8*PW))) =
-      ∑ k ∈ Finset.range 64, entry b m k * (2:ℤ)^(PW*k) := by
-  rw [grid_eval (right _ _),show 64 = 8*8 by rfl,blocks]
+    m.eval (grid b (p2 PW)) (grid b (p2 PW)) =
+      ∑ k ∈ Finset.range 27, coeff (entry b m) k * (2:ℤ)^(PW*k) := by
+  rw [← regroup (entry b m) (fun k => (2:ℤ)^(PW*k)),grid_eval (left _ _)]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [grid_eval (right _ _), Finset.sum_mul]
   refine Finset.sum_congr rfl fun j _ => ?_
-  rw [grid_eval (left _ _),Finset.sum_mul]
-  refine Finset.sum_congr rfl fun i hi => ?_
-  have hi' := Finset.mem_range.mp hi
-  rw [entry,show (8*j+i)%8 = i by omega,show (8*j+i)/8 = j by omega]
-  simp only [p2,Nat.cast_pow,Nat.cast_ofNat,mul_assoc,← pow_mul,← pow_add]
-  congr 2
+  simp only [entry,p2,Nat.cast_pow,Nat.cast_ofNat,← pow_mul, mul_add,pow_add]
   ring
 
 /-! ## Recover the sign of each integer entry -/
@@ -159,20 +173,59 @@ theorem vertex_bound {b : Box} (hb : Inv b) (i : ℕ) :
   rw [two_mul, pow_add]
   exact face_bound _ _ _ _ _ _ rfl (h 2 _) (h 3 _) (h 4 _)
 
-theorem sign64_eq : (sign64 : ℤ) = pack PW (fun _ => 2^(PW-1)) 64 := by decide +kernel
+/-- Uniform bound at the largest permitted inputs. Prove this once for
+both charts and both contact cases, outside the kernel tree walk. -/
+private theorem max_bound : ∀ j < 2, ∀ pair : Bool,
+    let L := 8 * 2^(2*16)
+    let u : Lift ℕ := ⟨L,L,L,L,L⟩
+    let g := polarImage Nat.add Int.natAbs j (2^88,2^88,2^88) pair u u
+    2^46*g.x + 2^46*g.y + 2^46*g.z + 2^127*g.w + 2^66*g.r ≤ 2^280 := by
+  decide +kernel
 
-theorem testBit_sign64 : ∀ i < 64, sign64.testBit (PW*i+(PW-1)) = true := by decide +kernel
+theorem entry_bound {b : Box} {S : ℤ × ℤ × ℤ} {pair : Bool} {a : Normal} (hb : Inv b)
+    (fit : (polarData b S pair).fits = true)
+    (ha : a.x.natAbs + a.y.natAbs + a.z.natAbs ≤ 2^46) (hs : a.score.natAbs ≤ 2^127)
+    (i j : ℕ) : (entry b ⟨b.chart,S,pair,a⟩ i j).natAbs ≤ 2^280 := by
+  simp only [polarData,Bool.and_eq_true,Nat.ble_eq] at fit
+  obtain ⟨⟨⟨hk,hx⟩,hy⟩,hz⟩ := fit
+  have hu (l : ℕ) : Within (vertex b l) (8 * 2^(2*16)) := by
+    have h : 8 * 2^(2*b.K) ≤ 8 * 2^(2*16) := by gcongr
+    obtain ⟨hw,hx,hy,hz,hr⟩ := vertex_bound hb l
+    exact ⟨hw.trans h,hx.trans h,hy.trans h,hz.trans h,hr.trans h⟩
+  have he : a.err.natAbs ≤ 2^66 := by
+    simp only [Normal.err,p2,Int.natAbs_mul,Int.natAbs_natCast]
+    exact Nat.mul_le_mul_right (2^20) ha
+  have ax : a.x.natAbs ≤ 2^46 := by omega
+  have ay : a.y.natAbs ≤ 2^46 := by omega
+  have az : a.z.natAbs ≤ 2^46 := by omega
+  refine (eval_bound _ (hu i) (hu j)).trans (le_trans ?_ (max_bound _ hb.chart pair))
+  simp only [gapScore,polarImage,Int.natAbs_pow,show (2:ℤ).natAbs = 2 by rfl, Nat.add_eq]
+  split_ifs <;> dsimp only <;> gcongr
+
+theorem coeff_bound {f : ℕ → ℕ → ℤ} (h : ∀ i j, (f i j).natAbs ≤ 2^280) (k : ℕ) :
+    (coeff f k).natAbs < 2^(PW-1) := by
+  have aux (g : ℕ → ℤ) (n : ℕ) (hg : ∀ i, (g i).natAbs ≤ n) :
+      (∑ i ∈ Finset.range 8, g i).natAbs ≤ 8 * n := by
+    refine (Int.natAbs_sum_le _ _).trans ?_
+    simpa using Finset.sum_le_sum (s := Finset.range 8) (fun i _ => hg i)
+  refine lt_of_le_of_lt (aux _ (8 * 2^280) fun i => aux _ (2^280) fun j => ?_) (by decide)
+  split
+  · exact h i j
+  · exact Nat.zero_le _
+
+theorem sign27_eq : (sign27 : ℤ) = pack PW (fun _ => 2^(PW-1)) 27 := by decide +kernel
+
+theorem testBit_sign27 : ∀ i < 27, sign27.testBit (PW*i+(PW-1)) = true := by decide +kernel
 
 theorem entries {b : Box} {S : ℤ × ℤ × ℤ} {pair : Bool} {a : Normal} (hb : Inv b)
-    (ok : polar (polarData b S pair) a = true) (i j : ℕ) (hi : i < 8) (hj : j < 8) :
-    (0:ℤ) ≤ (Form.mk b.chart S pair a).eval (vertex b i) (vertex b j) := by
+    (ok : polar (polarData b S pair) a = true) (k : ℕ) (hk : k < 27) :
+    0 ≤ coeff (entry b ⟨b.chart,S,pair,a⟩) k := by
   let m := Form.mk b.chart S pair a
-  simp only [polar,polarData,Bool.and_eq_true,Nat.blt_eq,Nat.beq_eq] at ok
-  have h := signs (B := PW-1) (g := entry b m) (exempt := 0) (packed b m) sign64_eq
-    (fun _ _ => (eval_bound m (vertex_bound hb _) (vertex_bound hb _)).trans_lt ok.1)
-    (by rw [Nat.or_zero]; exact ok.2) (by omega : 8*j+i < 64)
-    (testBit_sign64 _ (by omega)) (by simp)
-  rwa [entry,show (8*j+i)%8=i by omega,show (8*j+i)/8=j by omega] at h
+  simp only [polar,Bool.and_eq_true,Nat.ble_eq,Nat.beq_eq] at ok
+  obtain ⟨⟨⟨fit,ha⟩,hs⟩,mask⟩ := ok
+  exact signs (B := PW-1) (exempt := 0) (packed b m) sign27_eq
+    (fun l _ => coeff_bound (entry_bound hb fit ha hs) l)
+    (by rw [Nat.or_zero]; exact mask) hk (testBit_sign27 k hk) (by simp)
 
 end Cayley.Polar
 end

@@ -110,7 +110,7 @@ Applying $B_j$ increases this bound to $20\varepsilon$. Thus multiplying
 the ordinary margin by $2\rho$ covers the error in this comparison,
 including at zero radius.
 
-## Copositivity on the lifted corners
+## Bernstein coefficients on the lifted corners
 
 After clearing $D$, both comparisons are quadratic in $p=(1,r,\rho)$.
 Write the gap minus the margin as $p^T M p$ with $M$ symmetric.
@@ -121,11 +121,13 @@ Consequently
 
 $$p^T M p=\sum_{i,j}\lambda_i\lambda_j p_i^T M p_j.$$
 
-The matrix of corner pairs is copositive if this sum is nonnegative
-for every nonnegative vector of weights. The checker uses a sufficient
-condition that works on all the witness leaves here. It verifies that
-every entry is nonnegative. Testing only the diagonal would miss the
-cross terms.
+Each corner weight is a product of three endpoint weights. In
+$\lambda_i\lambda_j$ each variable contributes a lower endpoint twice,
+one endpoint of each kind, or an upper endpoint twice. Thus there are only
+$3^3=27$ products to consider. Group the terms with equal weights and
+check that each sum is nonnegative. These sums are the Bernstein
+coefficients up to positive factors. Checking only the eight diagonal
+terms would miss the mixed coefficients.
 
 The two normals use the same rotated point. To share that calculation,
 [Leaf.lean](Checker/Leaf.lean) polarizes the vector $DQS$ before
@@ -139,13 +141,20 @@ At contact subtract $dS$ before applying $B_j$ and scale the margin by
 $\alpha \rho'+\beta \rho$. Thus each normal needs just a dot product and the
 corresponding score and margin terms.
 
-[Polar.lean](Soundness/Leaf/Polar.lean) uses the same interpolation with
-integer weights to check all 64 ordered pairs in one evaluation. With
-$T=2^{288}$, evaluate the form on $\sum_i T^i p_i$ and $\sum_j T^{8j}p_j$
-after clearing the common corner denominators. Entry $(i,j)$ occurs at
-position $i+8j$. To bound the magnitude of every entry, evaluate the
-same formula on absolute bounds, replacing subtraction with addition.
-If this gives a bound below $T/2$, adding $T/2$ in every slot lets the
+Following the [fixed-degree packing idea in NopertsRoundup](https://github.com/dwrensha/NopertsRoundup/commit/8c3c45d5b3e2923d6283efcbf52486690cd6d850),
+[Polar.lean](Soundness/Leaf/Polar.lean) uses integer interpolation weights
+to compute all 27 sums at once. Let $e(i)$ read the three
+bits of $i$ as ternary digits. With $T=2^{288}$, evaluate the quadratic
+form at $\sum_i T^{e(i)}p_i$ after clearing the common corner denominators.
+Entry $(i,j)$ contributes to slot $e(i)+e(j)$. No digit sum exceeds two,
+so the slot records the number of upper endpoints in each variable.
+
+The checker bounds the box exponent by 16, each point coordinate by
+$2^{88}$ in magnitude, the normal's one-norm by $2^{46}$ and the absolute
+outer score by $2^{127}$. The proof evaluates the formula at these bounds
+once for each chart and contact case, replacing subtraction with addition.
+Each term has magnitude at most $2^{280}$, so even the sum of 64 such
+terms has magnitude below $T/2$. Adding $T/2$ in every slot lets the
 checker read all the sign bits at once.
 [Bounds.lean](Soundness/Leaf/Bounds.lean) proves that the resulting
 inequality is the required score comparison.
@@ -196,8 +205,9 @@ points on segments between nearby projected vertices.
 There are at most 36 pairs. When a box meets $\rho=0$, four corners
 coincide, leaving five distinct lifts and 15 pairs. For a matched vertex,
 pairing the zero-radius lift with itself gives equality for every normal.
-The search skips that pair when looking for a strict margin. The integer
-checker tests every ordered pair with the required rounding allowance.
+The search skips that pair when looking for a strict margin. It uses
+individual pair constraints. The integer checker tests the grouped
+sums with the required rounding allowance.
 
 [Leaf.lean](Checker/Leaf.lean) checks the resulting
 integer witnesses. [Prove.lean](../CayleyKernel/Prove.lean) submits

@@ -8,7 +8,7 @@ public import Cayley.Checker.Data
 # Separation by a quadratic form
 
 The gap after clearing the Cayley denominator is quadratic in (1,r,ρ).
-Test its symmetric bilinear form on all pairs of lifted box corners.
+Group corner pairs by the three degrees of their interpolation weights.
 -/
 
 namespace Cayley.Checker
@@ -82,19 +82,19 @@ def axis (b : Box) (i : Nat) (t : Int) :=
   let h := b.h.getD i 0
   (x-h) + t*(x+h)
 
-/-- The sum of the eight lifts with weights 1,t,...,t⁷. Each axis
-contributes one binary digit of the corner index. -/
+/-- Pack the three affine factors at t, t³ and t⁹. Squaring gives
+degree at most two in each factor, hence 27 distinct ternary slots. -/
 def grid (b : Box) (t : Int) : Lift Int :=
   let U := p2 b.K
-  let s := t*t
-  let r := s*s
+  let s := t*t*t
+  let r := s*s*s
   liftFace b.face (U*((1+t)*(1+s))) (axis b 2 t * (1+s)) (axis b 3 s * (1+t))
     (U*(1+r)) (axis b 4 r)
 
 def PW : Nat := 288
 
-/-- High bit of each of the 64 corner slots. -/
-def sign64 : Nat := Nat.shiftLeft (Nat.div (2^(PW*64)-1) (2^PW-1)) (PW-1)
+/-- High bit of each of the 27 coefficient slots. -/
+def sign27 : Nat := Nat.shiftLeft (Nat.div (2^(PW*27)-1) (2^PW-1)) (PW-1)
 
 /-- Polarize the Cayley numerator once for both normals. At contact, subtract
 the aligned point times the denominator before applying the chart. -/
@@ -126,23 +126,22 @@ def gapScore {R : Type} [Mul R] [Add R] (sub : R → R → R) (c : Int → R)
     (a : Normal) (g : Lift R) : R :=
   sub (sub (c a.x*g.x + c a.y*g.y + c a.z*g.z) (c a.score*g.w)) (c a.err*g.r)
 
-/-- Shared between the two normals. The first lift bounds each coordinate
-in each slot. The second packs the 64 ordered pairs of lifted corners. -/
+/-- Both normals use the same packed image. The input bounds ensure
+that even a sum of 64 corner terms fits in a signed slot. -/
 structure PolarData where
-  bound : Lift Nat
+  fits : Bool
   value : Lift Int
 
 def polarData (b : Box) (S : Int × Int × Int) (pair : Bool) : PolarData :=
-  let L := 8 * 2^(2*b.K)
-  let e : Lift Nat := ⟨L,L,L,L,L⟩
-  ⟨polarImage Nat.add Int.natAbs b.chart S pair e e,
-   polarImage Int.sub id b.chart S pair (grid b (p2 PW)) (grid b (p2 (8*PW)))⟩
+  let p := grid b (p2 PW)
+  ⟨Nat.ble b.K 16 && Nat.ble S.1.natAbs (2^88) && Nat.ble S.2.1.natAbs (2^88) &&
+    Nat.ble S.2.2.natAbs (2^88), polarImage Int.sub id b.chart S pair p p⟩
 
-/-- Bound the slots using absolute values, then read all signs at once. -/
+/-- Check the remaining input bounds and read all 27 signs at once. -/
 def polar (g : PolarData) (a : Normal) : Bool :=
-  let size := gapScore Nat.add Int.natAbs a g.bound
   let z := gapScore Int.sub id a g.value
-  Nat.blt size (2^(PW-1)) && Nat.beq (Nat.land (z + sign64).toNat sign64) sign64
+  g.fits && Nat.ble (a.x.natAbs + a.y.natAbs + a.z.natAbs) (2^46) &&
+    Nat.ble a.score.natAbs (2^127) && Nat.beq (Nat.land (z + sign27).toNat sign27) sign27
 
 def checkNormal (b : Box) (g : PolarData) (pair : Option Nat) (a : Normal) (pos : Bool) : Bool :=
   (if pos then viewOK b a.x a.y a.z else viewOK b (-a.x) (-a.y) (-a.z)) &&

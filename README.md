@@ -62,11 +62,11 @@ the error bound scales with the radius near exact alignment.
 3. **Check the certificate.** The [checker](Cayley/Checker/) uses exact integer
    arithmetic and imports no Mathlib modules.
    [Leaf.lean](Cayley/Checker/Leaf.lean) writes each support gap as a
-   quadratic form in the rotation coordinates and the radius. It checks the
-   corresponding bilinear form on pairs of the eight lifted corners.
-   Both normals share the same rotation calculation. Each lifted pose is
-   a convex combination of those corners, so the pairwise
-   inequalities imply separation throughout the box.
+   quadratic form in the rotation coordinates and the radius. Each of
+   the three box variables has degree at most two. The checker groups
+   the 64 ordered corner pairs by their interpolation weights and tests
+   all 27 Bernstein coefficients for nonnegativity in one packed integer
+   per normal. Both normals share the same rotation calculation.
    [Orbit.lean](Cayley/Checker/Orbit.lean)
    checks a competing symmetry at the four corners of the viewing rectangle.
    At each corner it minimizes the score over the rotation box.
@@ -76,7 +76,7 @@ the error bound scales with the radius near exact alignment.
    `certified_split`.
 4. **Connect the checks to the geometry.** The [soundness proof](Cayley/Soundness/)
    bounds the errors in the [integer tables](Cayley/Soundness/Tables/), verifies
-   the [packed pairwise checks](Cayley/Soundness/Leaf/Polar.lean) and proves that
+   the [packed coefficient checks](Cayley/Soundness/Leaf/Polar.lean) and proves that
    [each leaf test](Cayley/Soundness/Leaf/) rules out a Rupert pose.
    [`Cayley.kernel_sound`](Cayley/Soundness/Main.lean) applies this result to
    the 12 root boxes.
@@ -118,10 +118,16 @@ The final module prints the axioms of the theorem.
 
 ### Build performance
 
-A clean `lake build` took **1 min 23 s** with Lean 4.37.0 and 16 CPUs.
-The run started with an empty project build directory and reused compiled
-dependencies. It included compiling the search, finding witnesses, proving
-soundness and kernel-checking all 12 roots.
+A clean `lake build` took **1 min 21 s** with Lean 4.37.1 on a Ryzen 9
+5950X with 16 logical CPUs available. The previous 64-slot checker took
+1 min 25 s in the same setup. Both runs started with empty project build
+directories and reused compiled dependencies. They included compiling
+the search, finding witnesses, proving soundness and kernel-checking all
+12 roots.
+
+The standalone `cayleyCert check` took 0.54 s with 27 slots and 1.07 s
+with 64 slots (medians of three runs on the same 86,088-leaf certificate).
+These timings measure native verification separately from the Lean proof.
 
 ### Build options
 
